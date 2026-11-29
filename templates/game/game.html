@@ -1090,14 +1090,7 @@ body::before {
               <label for="bot-count-input">Qtd. bots</label>
               <input type="number" id="bot-count-input" min="1" max="1" value="1">
             </div>
-            <div class="host-bot-field">
-              <label for="bot-llm-select">LLM (opcional)</label>
-              <select id="bot-llm-select">
-                <option value="">Sem LLM (IA local)</option>
-              </select>
-            </div>
             <button class="bot-btn" id="add-bots-btn" type="button">Adicionar bots</button>
-            <button class="bot-btn" id="set-bot-llm-btn" type="button">Aplicar LLM</button>
             <button class="bot-btn" id="set-bot-difficulty-btn" type="button">Aplicar aos bots</button>
             <button class="bot-btn danger" id="remove-bots-btn" type="button">Remover bots</button>
           </div>
@@ -1397,39 +1390,6 @@ body::before {
             });
         }
 
-        function loadBotLlmModels() {
-            const select = document.getElementById('bot-llm-select');
-            if (!select) return;
-            fetch('/api/llm/models')
-                .then(response => response.json().catch(() => ({ success: false })))
-                .then(data => {
-                    if (!data || !data.success || !Array.isArray(data.models)) return;
-                    const previous = select.value;
-                    select.innerHTML = '<option value="">Sem LLM (IA local)</option>';
-                    data.models.forEach((item) => {
-                        const option = document.createElement('option');
-                        option.value = String(item.provider_id) + '|' + String(item.model);
-                        option.textContent = item.label || (String(item.provider_name) + ' · ' + String(item.model));
-                        select.appendChild(option);
-                    });
-                    if (previous && Array.from(select.options).some(o => o.value === previous)) {
-                        select.value = previous;
-                    }
-                })
-                .catch(() => {});
-        }
-
-        function selectedBotLlm() {
-            const select = document.getElementById('bot-llm-select');
-            const raw = select ? select.value : '';
-            const sep = raw.indexOf('|');
-            if (sep < 0) return { llm_provider_id: '', llm_model: '' };
-            return {
-                llm_provider_id: raw.slice(0, sep),
-                llm_model: raw.slice(sep + 1),
-            };
-        }
-
         function updateBotControls(data) {
             if (!data) return;
             const panel = document.getElementById('host-bot-controls');
@@ -1480,17 +1440,6 @@ body::before {
             }
             if (select && data.bot_difficulty && BOT_DIFFICULTY_LABELS[data.bot_difficulty]) {
                 select.value = data.bot_difficulty;
-            }
-            const llmSelect = document.getElementById('bot-llm-select');
-            if (llmSelect && Object.prototype.hasOwnProperty.call(data, 'bot_llm')) {
-                if (!data.bot_llm) {
-                    llmSelect.value = '';
-                } else {
-                    const currentOption = Array.from(llmSelect.options).find(
-                        o => o.value && o.value.endsWith('|' + data.bot_llm.model)
-                    );
-                    if (currentOption) llmSelect.value = currentOption.value;
-                }
             }
             const addBtn = document.getElementById('add-bots-btn');
             if (addBtn) addBtn.disabled = slots === 0;
@@ -2669,14 +2618,6 @@ body::before {
                     badge.className = 'bot-badge';
                     badge.textContent = label;
                     li.appendChild(badge);
-                    if (player.llm && player.llm.model) {
-                        const llmBadge = document.createElement('span');
-                        llmBadge.className = 'bot-badge';
-                        llmBadge.style.marginLeft = '4px';
-                        llmBadge.title = 'Jogando via ' + player.llm.provider_name;
-                        llmBadge.textContent = `🧠 ${player.llm.model}`;
-                        li.appendChild(llmBadge);
-                    }
                 } else {
                     li.textContent = player.name || player.username;
                 }
@@ -5631,16 +5572,7 @@ body::before {
         document.getElementById('add-bots-btn').addEventListener('click', function() {
             const difficulty = document.getElementById('bot-difficulty-select').value;
             const count = parseInt(document.getElementById('bot-count-input').value, 10) || 1;
-            postBotAction(
-                Object.assign({ action: 'fill', difficulty, count }, selectedBotLlm()),
-                'Adicionando bots...'
-            );
-        });
-        document.getElementById('set-bot-llm-btn').addEventListener('click', function() {
-            postBotAction(
-                Object.assign({ action: 'llm' }, selectedBotLlm()),
-                'Aplicando LLM aos bots...'
-            );
+            postBotAction({ action: 'fill', difficulty, count }, 'Adicionando bots...');
         });
         document.getElementById('set-bot-difficulty-btn').addEventListener('click', function() {
             const difficulty = document.getElementById('bot-difficulty-select').value;
@@ -5717,7 +5649,6 @@ body::before {
         document.addEventListener('DOMContentLoaded', function() {
             initChat();
             loadLobbyModifiers();
-            loadBotLlmModels();
 
             const urlParams = new URLSearchParams(window.location.search);
             if (urlParams.get('created') === 'true') {

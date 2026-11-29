@@ -53,8 +53,6 @@ class Game:
         self.tutorial = bool(self.config.get('tutorial', False))
         # Dificuldade padrão dos bots adicionados pelo dono da sala.
         self.bot_difficulty = str(self.config.get('bot_difficulty') or 'normal').lower()
-        # LLM padrão dos bots criados pelo dono da sala (configurado em /settings).
-        self.bot_llm = None
 
         self.first_round = True
         self.players_acted = set()
@@ -388,7 +386,6 @@ class Game:
                 'is_bot': bool(d.get('is_bot')),
                 'name': d.get('name') or u,
                 'bot_difficulty': d.get('bot_difficulty') or 'easy',
-                'llm': dict(d['llm']) if isinstance(d.get('llm'), dict) else None,
             }
             for u, d in (self.player_data or {}).items()
             if d and d.get('is_bot')
@@ -442,8 +439,6 @@ class Game:
                 self.player_data[username]['bot_difficulty'] = (
                     bot_flags[username].get('bot_difficulty') or 'easy'
                 )
-                if bot_flags[username].get('llm'):
-                    self.player_data[username]['llm'] = dict(bot_flags[username]['llm'])
 
         # reanexa espectadores
         for uname, data in spectators.items():
@@ -509,7 +504,7 @@ class Game:
                 key: data.get(key)
                 for key in (
                     'is_bot', 'name', 'bot_difficulty', 'spectator',
-                    'observer', 'socket_id', 'llm',
+                    'observer', 'socket_id',
                 )
                 if key in data
             }
@@ -532,7 +527,7 @@ class Game:
             if sid:
                 self.socket_to_username[sid] = uname
             state = self._make_player_state(uname, sid, deal_hand=True)
-            for key in ('is_bot', 'name', 'bot_difficulty', 'llm'):
+            for key in ('is_bot', 'name', 'bot_difficulty'):
                 value = (meta.get(uname) or {}).get(key)
                 if value is not None:
                     state[key] = value

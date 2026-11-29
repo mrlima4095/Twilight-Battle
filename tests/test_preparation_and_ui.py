@@ -192,6 +192,22 @@ def test_repeated_play_and_draw_errors_are_toasts():
     assert "showActionToast(message, 'warning');\n                return;" in html
 
 
+def test_sistema_de_llm_dos_bots_foi_removido():
+    game_html = (ROOT / 'templates' / 'game' / 'game.html').read_text()
+    settings_html = (ROOT / 'templates' / 'web' / 'settings.html').read_text()
+    routes_init = (ROOT / 'twilight' / 'routes' / '__init__.py').read_text()
+
+    assert 'bot-llm-select' not in game_html
+    assert '/api/llm/models' not in game_html
+    assert 'selectedBotLlm' not in game_html
+    assert 'llmPanel' not in settings_html
+    assert '/api/llm/providers' not in settings_html
+    assert 'llm' not in routes_init
+    assert not (ROOT / 'twilight' / 'game' / 'llm.py').exists()
+    assert not (ROOT / 'twilight' / 'storage' / 'llm.py').exists()
+    assert not (ROOT / 'twilight' / 'routes' / 'llm.py').exists()
+
+
 def test_clicking_non_creature_cards_out_of_turn_shows_details():
     html = (ROOT / 'templates' / 'game' / 'game.html').read_text()
 
