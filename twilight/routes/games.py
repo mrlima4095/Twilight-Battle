@@ -27,6 +27,7 @@ from twilight.game.lobby import (
     normalize_bot_difficulty,
 )
 from twilight.state import games
+from twilight.storage.llm import get_provider
 
 bp = Blueprint('games', __name__)
 
@@ -217,6 +218,47 @@ def _host_game(game_id):
     return game, None
 
 
+def _resolve_bot_llm(game, data: dict, current: dict | None = None):
+    """Valida o LLM escolhido pelo dono e devolve o config a guardar no bot."""
+    if 'llm_provider_id' not in data:
+        return (dict(current) if isinstance(current, dict) else None), None
+
+    provider_id = str(data.get('llm_provider_id') or '').strip()
+    if not provider_id:
+        return None, None  # dono escolheu "sem LLM"
+
+    provider = get_provider(game.creator, provider_id)
+    if not provider:
+        return None, (
+            jsonify({'success': False, 'message': 'Provedor LLM não encontrado na sua conta'}),
+            400,
+        )
+
+    model = str(data.get('llm_model') or '').strip()
+    if not model and current and current.get('provider_id') == provider_id:
+        model = str(current.get('model') or '').strip()
+    if not model:
+        models = provider.get('models') or []
+        model = str(models[0]).strip() if models else ''
+    if not model:
+        return None, (
+            jsonify({
+                'success': False,
+                'message': 'Cadastre pelo menos um modelo no provedor antes de usá-lo',
+            }),
+            400,
+        )
+
+    return {
+        'provider_id': provider_id,
+        'name': provider.get('name') or 'LLM',
+        'kind': provider.get('kind') or 'openai',
+        'base_url': provider.get('base_url') or '',
+        'api_key': provider.get('api_key') or '',
+        'model': model,
+    }, None
+
+
 @bp.route('/api/games/<game_id>/bots', methods=['POST'])
 def manage_bots(game_id):
     """Dono da sala: preencher vagas com bots, remover bots ou mudar dificuldade."""
@@ -233,6 +275,10 @@ def manage_bots(game_id):
     data = request.json or {}
     action = str(data.get('action') or 'fill').strip().lower()
     difficulty = normalize_bot_difficulty(data.get('difficulty') or game.bot_difficulty)
+    llm_provided = 'llm_provider_id' in data
+    llm_config, llm_error = _resolve_bot_llm(game, data, getattr(game, 'bot_llm', None))
+    if llm_error:
+        return llm_error
     added: list = []
     removed: list = []
 
@@ -248,11 +294,14 @@ def manage_bots(game_id):
                 return jsonify({'success': False, 'message': 'Escolha ao menos 1 bot'}), 400
         # Nunca ocupar a última vaga: o dono precisa conseguir entrar na sala.
         # Se ele escolheu assistir, a vaga dele pode virar bot normalmente.
+        if llm_provided and llm_config is None:
+            game.bot_llm = None
         added = fill_bots(
             game,
             count=count,
             difficulty=difficulty,
             reserve_creator_slot=not getattr(game, 'creator_spectator', False),
+            llm=llm_config,
         )
         if not added:
             return jsonify({
@@ -288,6 +337,33 @@ def manage_bots(game_id):
             f'🎚️ Dificuldade dos bots alterada para {label}'
             + (f' ({changed} bot(s) atualizado(s)).' if changed else '.')
         )
+
+    elif action == 'llm':
+        if not llm_provided:
+            return jsonify({
+                'success': False,
+                'message': 'Escolha um provedor/modelo ou selecione "Sem LLM"',
+            }), 400
+        game.bot_llm = dict(llm_config) if llm_config else None
+        changed = 0
+        for player in game.players:
+            if (game.player_data.get(player) or {}).get('is_bot'):
+                if llm_config:
+                    game.player_data[player]['llm'] = dict(llm_config)
+                else:
+                    game.player_data[player].pop('llm', None)
+                changed += 1
+        if llm_config:
+            label = f"{llm_config['name']} · {llm_config['model']}"
+            message = (
+                f'🧠 LLM {label} aplicado a {changed} bot(s).'
+                if changed else f'🧠 LLM {label} definido para novos bots.'
+            )
+        else:
+            message = (
+                f'🧠 LLM removido de {changed} bot(s).'
+                if changed else '🧠 LLM removido dos bots.'
+            )
 
     else:
         return jsonify({'success': False, 'message': 'Ação desconhecida'}), 400

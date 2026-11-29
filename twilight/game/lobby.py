@@ -33,6 +33,17 @@ def bot_difficulty_for(game, username: str) -> str:
     return normalize_bot_difficulty(data.get('bot_difficulty'))
 
 
+def bot_llm_summary(game, username: str) -> dict | None:
+    """Resumo público do LLM de um bot (nunca expõe a chave de API)."""
+    llm = (game.player_data.get(username) or {}).get('llm')
+    if not isinstance(llm, dict) or not llm.get('model'):
+        return None
+    return {
+        'provider_name': llm.get('name') or llm.get('provider_id') or 'LLM',
+        'model': llm.get('model'),
+    }
+
+
 def lobby_players(game) -> list[dict]:
     """Lista de jogadores do lobby, com metadados dos bots."""
     return [
@@ -41,6 +52,7 @@ def lobby_players(game) -> list[dict]:
             'name': (game.player_data.get(p) or {}).get('name') or p,
             'is_bot': is_bot(game, p),
             'bot_difficulty': bot_difficulty_for(game, p) if is_bot(game, p) else None,
+            'llm': bot_llm_summary(game, p) if is_bot(game, p) else None,
         }
         for p in game.players
         if p in game.player_data
@@ -55,6 +67,15 @@ def lobby_payload(game, message: str | None = None) -> dict:
         'max_players': int(getattr(game, 'max_players', 6) or 6),
         'bots_count': sum(1 for p in game.players if is_bot(game, p)),
         'bot_difficulty': normalize_bot_difficulty(getattr(game, 'bot_difficulty', 'normal')),
+        'bot_llm': (
+            {
+                'provider_name': (getattr(game, 'bot_llm', None) or {}).get('name') or 'LLM',
+                'model': (getattr(game, 'bot_llm', None) or {}).get('model'),
+            }
+            if isinstance(getattr(game, 'bot_llm', None), dict)
+            and (getattr(game, 'bot_llm', None) or {}).get('model')
+            else None
+        ),
         'creator': game.creator,
         'creator_spectator': bool(getattr(game, 'creator_spectator', False)),
         'modifiers': list(getattr(game, 'modifiers', []) or []),

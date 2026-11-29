@@ -2,7 +2,7 @@
 
 
 def register_blueprints(app):
-    from twilight.routes import admin, auth, games, journal, lucy_auth, pages, story, webhook
+    from twilight.routes import admin, auth, games, journal, llm, lucy_auth, pages, story, webhook
 
     app.register_blueprint(pages.bp)
     app.register_blueprint(auth.bp)
@@ -12,3 +12,4 @@ def register_blueprints(app):
     app.register_blueprint(journal.bp)
     app.register_blueprint(webhook.bp)
     app.register_blueprint(admin.bp)
+    app.register_blueprint(llm.bp)

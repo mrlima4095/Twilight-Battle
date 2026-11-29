@@ -13,7 +13,9 @@ from typing import Any, Optional
 from twilight.extensions import socketio
 from twilight.game.attack_reports import capture_context, create_report, display_name
 from twilight.game.chat import broadcast_system_message
-from twilight.game.lobby import emit_lobby_update, lobby_players, normalize_bot_difficulty
+from twilight.game.lobby import (
+    bot_llm_summary, emit_lobby_update, lobby_players, normalize_bot_difficulty,
+)
 from twilight.game.rituals import RitualManager
 
 
@@ -871,6 +873,19 @@ def _persist_turn(game_id: str) -> None:
         pass
 
 
+def _plan_turn(game, bot: str, diff: str) -> list[dict[str, Any]]:
+    """Usa o LLM configurado no bot; cai para a IA local em qualquer falha."""
+    llm = (game.player_data.get(bot) or {}).get('llm')
+    if isinstance(llm, dict) and llm.get('model') and llm.get('base_url'):
+        try:
+            from twilight.game.llm import plan_with_llm
+
+            return plan_with_llm(game, bot, llm, str(llm['model']))
+        except Exception as exc:  # timeout, erro HTTP, JSON inválido etc.
+            print(f'[ai] LLM de {bot} falhou ({exc}); usando IA local')
+    return plan_bot_actions(game, bot, diff)
+
+
 def run_bot_turn(game_id: str) -> None:
     """Executa o turno completo do bot atual (se for bot)."""
     from twilight.state import games
@@ -902,7 +917,7 @@ def run_bot_turn(game_id: str) -> None:
     # pausa “humana” (socketio.sleep cede ao hub gevent)
     socketio.sleep(random.uniform(*cfg['think']))
 
-    plan = plan_bot_actions(game, bot, diff)
+    plan = _plan_turn(game, bot, diff)
     for step in plan:
         game = games.get(game_id)
         if not game or getattr(game, "finished", False):
@@ -1009,7 +1024,7 @@ def schedule_bot_turn(game_id: str, delay: float = 0.4) -> None:
 
 
 def add_bot(game, name: str | None = None, difficulty: str = 'normal',
-            display_name: str | None = None) -> dict | None:
+            display_name: str | None = None, llm: dict | None = None) -> dict | None:
     """Adiciona um bot servidor à sala (sem conta real). Só no lobby."""
     if getattr(game, 'started', False) or getattr(game, 'finished', False):
         return None
@@ -1041,7 +1056,12 @@ def add_bot(game, name: str | None = None, difficulty: str = 'normal',
         'bot_difficulty': diff,
         'name': label,
     })
-    return {'username': key, 'name': label, 'is_bot': True, 'bot_difficulty': diff}
+    if isinstance(llm, dict) and llm.get('model'):
+        game.player_data[key]['llm'] = dict(llm)
+    return {
+        'username': key, 'name': label, 'is_bot': True, 'bot_difficulty': diff,
+        'llm': bot_llm_summary(game, key),
+    }
 
 
 def remove_bot(game, username: str) -> bool:
@@ -1070,7 +1090,7 @@ def remove_all_bots(game) -> list[str]:
 
 
 def fill_bots(game, count: int | None = None, difficulty: str = 'normal',
-              reserve_creator_slot: bool = False) -> list[dict]:
+              reserve_creator_slot: bool = False, llm: dict | None = None) -> list[dict]:
     """Preenche vagas da sala com bots (padrão: todas as vagas livres)."""
     reserved = 1 if reserve_creator_slot and game.creator not in game.players else 0
     slots = int(getattr(game, 'max_players', 6) or 6) - len(game.players) - reserved
@@ -1079,9 +1099,15 @@ def fill_bots(game, count: int | None = None, difficulty: str = 'normal',
     wanted = slots if count is None else max(0, min(int(count), slots))
     diff = normalize_bot_difficulty(difficulty)
     game.bot_difficulty = diff
+    if llm is not None:
+        game.bot_llm = dict(llm) if isinstance(llm, dict) and llm.get('model') else None
+    elif getattr(game, 'bot_llm', None) is None:
+        llm = None
+    else:
+        llm = game.bot_llm
     added = []
     for _ in range(wanted):
-        bot = add_bot(game, difficulty=diff)
+        bot = add_bot(game, difficulty=diff, llm=llm)
         if not bot:
             break
         added.append(bot)
