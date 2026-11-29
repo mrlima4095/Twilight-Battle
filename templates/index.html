@@ -145,6 +145,7 @@ body::before {
   flex: 1 1 200px; min-width: 0; flex-wrap: wrap; overflow-wrap: anywhere;
 }
 .user-chip strong { color: var(--gold); font-weight: 600; min-width: 0; overflow-wrap: anywhere; }
+.user-chip .who-label { white-space: nowrap; }
 #logout-btn {
   background: rgba(255,77,109,.15); color: #ff8fa3; border: 1px solid rgba(255,77,109,.35);
   padding: 8px 14px; border-radius: 10px; cursor: pointer; font-family: inherit; font-weight: 600;
@@ -282,10 +283,16 @@ input::placeholder, textarea::placeholder { color: #6b6480; }
   .hero h1 { font-size: clamp(2rem, 9vw, 2.6rem); }
   .hero .subtitle { font-size: .95rem; }
   .panel { padding: 18px 16px; }
-  .user-chip { align-items: flex-start; flex-direction: column; gap: 10px; }
-  .chip-actions { width: 100%; justify-content: flex-start; }
+  .user-chip { flex-wrap: nowrap; align-items: center; gap: 8px; padding: 9px 10px; }
+  .user-chip .who { flex: 1 1 auto; flex-wrap: nowrap; gap: 6px; font-size: .82rem; }
+  .chip-actions { flex-wrap: nowrap; gap: 6px; }
+  .chip-link, #logout-btn { padding: 6px 9px; font-size: .78rem; }
   .game-item { padding: 12px; gap: 10px; }
   .game-info, .game-actions { flex-basis: 100%; width: 100%; }
+}
+@media (max-width: 420px) {
+  /* Em telas estreitas o avatar já identifica o usuário: some o rótulo. */
+  .user-chip .who-label { display: none; }
 }
 
 .loading {
@@ -463,7 +470,7 @@ input::placeholder, textarea::placeholder { color: #6b6480; }
       <div class="user-chip">
         <div class="who">
           <span class="user-avatar" id="loggedAvatar">?</span>
-          Logado como <strong id="logged-username">Carregando...</strong>
+          <span class="who-label">Logado como</span> <strong id="logged-username">Carregando...</strong>
         </div>
         <div class="chip-actions">
           <a class="chip-link" href="/settings">⚙️ Config</a>

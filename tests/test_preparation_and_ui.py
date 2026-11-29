@@ -347,7 +347,9 @@ def test_index_mobile_nao_vaza_para_as_laterais():
     assert '.game-modifiers { min-width: 0; overflow-wrap: anywhere; }' in html
     assert 'white-space: nowrap;' in html
 
-    assert '.user-chip { align-items: flex-start; flex-direction: column; gap: 10px; }' in html
+    assert '.user-chip { flex-wrap: nowrap; align-items: center; gap: 8px; padding: 9px 10px; }' in html
+    assert '.user-chip .who-label { display: none; }' in html
+    assert '<span class="who-label">Logado como</span>' in html
     assert '.game-info, .game-actions { flex-basis: 100%; width: 100%; }' in html
 
 
