@@ -198,6 +198,14 @@ def test_card_interactions_have_safe_fallbacks():
     assert '.card.draggable-card { cursor: grab; touch-action: none; }' in html
     assert '.base-slot.drag-over {' in html
 
+    # Troca de posições agora é arraste direto entre bases próprias — sem botão.
+    assert 'id="move-mode-btn"' not in html
+    assert 'id="move-mode-indicator"' not in html
+    assert 'function makeBaseSlotDraggable(slot, card, baseType, baseIndex)' in html
+    assert 'function swapCardsByDrag(source, target)' in html
+    assert "action: 'swap_positions'" in html
+    assert 'evt.stopImmediatePropagation();' in html
+
 
 def test_repeated_play_and_draw_errors_are_toasts():
     html = (ROOT / 'templates' / 'game' / 'game.html').read_text()

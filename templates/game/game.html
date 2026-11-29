@@ -418,7 +418,7 @@ body::before {
   background: linear-gradient(160deg, rgba(40,30,70,.95), rgba(20,15,40,.98));
   box-shadow: inset 0 1px 0 rgba(255,255,255,.05);
 }
-.base-slot.selected-for-move, .base-slot.selected-for-equip {
+.base-slot.selected-for-equip {
   border-color: var(--cyan) !important; box-shadow: 0 0 0 2px rgba(94,231,255,.35);
 }
 .base-slot.creature-highlight {
@@ -435,6 +435,14 @@ body::before {
   border-color: var(--red) !important;
   background: rgba(255,77,109,.14) !important;
   box-shadow: 0 0 0 3px rgba(255,77,109,.22) !important;
+}
+.base-slot.draggable-base { cursor: grab; touch-action: none; }
+.base-slot.draggable-base:active { cursor: grabbing; }
+.base-slot.is-dragging-base { opacity: .45; }
+.drag-base-ghost {
+  position: fixed; z-index: 3000; pointer-events: none; opacity: .92;
+  transform: rotate(-4deg) scale(1.06);
+  box-shadow: 0 18px 40px rgba(0,0,0,.6), var(--glow-gold);
 }
 .base-slot.wounded {
   box-shadow: inset 0 0 0 1px rgba(255,77,109,.4);
@@ -623,7 +631,6 @@ body::before {
 .action-btn.ritual { background: linear-gradient(135deg, #c44dff, #8b2fc9); border-color: transparent; }
 .action-btn.centaur { background: linear-gradient(135deg, #c48a3a, #8b5e20); border-color: transparent; }
 .action-btn.equip { background: linear-gradient(135deg, #3ddc97, #1fa86a); color: #062416; border-color: transparent; }
-.action-btn.move { background: linear-gradient(135deg, #5b8cff, #3d5afe); border-color: transparent; }
 .action-btn.fenix { /* kept via inline styles too */ }
 #draw-btn { background: linear-gradient(135deg, #4a90e2, #2f6fbd); border-color: transparent; }
 #end-turn-btn {
@@ -631,12 +638,12 @@ body::before {
   border-color: transparent; box-shadow: 0 4px 14px rgba(240,193,75,.25);
 }
 
-#equip-mode-indicator, #move-mode-indicator {
+#equip-mode-indicator {
   margin-top: 12px !important; border-radius: 12px !important;
   padding: 12px 14px !important; font-weight: 600; font-size: .9rem;
   border: 1px solid rgba(255,255,255,.1);
 }
-#equip-mode-indicator button, #move-mode-indicator button {
+#equip-mode-indicator button {
   margin-left: 10px; padding: 6px 12px; border: none; border-radius: 8px;
   background: rgba(255,77,109,.85); color: #fff; cursor: pointer; font-weight: 700;
 }
@@ -995,7 +1002,7 @@ body::before {
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   }
   #turn-message { margin: 4px 0; padding: 6px 10px; font-size: .8rem; }
-  #equip-mode-indicator, #move-mode-indicator {
+  #equip-mode-indicator {
     margin-top: 6px !important; padding: 7px 10px !important; font-size: .8rem;
   }
 }
@@ -1295,7 +1302,6 @@ body::before {
       <button class="action-btn fenix" id="toggle-time-btn" type="button" style="background:linear-gradient(45deg,#ff4444,#ff6600);color:white;display:none">🔥 Mudar Ciclo</button>
       <button class="action-btn centaur" id="call-centaurs-btn" type="button">🐎 Chamar Centauros</button>
       <button class="action-btn equip" id="equip-mode-btn" type="button">🔰 Modo Equipar</button>
-      <button class="action-btn move" id="move-mode-btn" type="button">🔄 Modo Troca</button>
       <button class="action-btn" id="end-turn-btn" type="button">⏰ Finalizar turno</button>
       <button class="action-btn" id="oracle-btn" type="button" style="display:none">👁️ Oráculo</button>
     </div>
@@ -1303,11 +1309,6 @@ body::before {
     <div id="equip-mode-indicator" style="display:none;background:#4CAF50;color:white;padding:10px;border-radius:5px;margin:10px 0;text-align:center">
       🔰 Modo Equipar ativo — clique em uma criatura para equipar o item selecionado
       <button type="button" onclick="cancelEquipMode()" style="margin-left:10px;padding:5px 10px;background:#ff4444;border:none;border-radius:3px;color:white;cursor:pointer">Cancelar</button>
-    </div>
-
-    <div id="move-mode-indicator" style="display:none;background:#4a90e2;color:white;padding:10px;border-radius:5px;margin:10px 0;text-align:center">
-      🔄 Modo Troca ativo — clique em duas posições para trocar as cartas
-      <button type="button" onclick="cancelMoveMode()" style="margin-left:10px;padding:5px 10px;background:#ff4444;border:none;border-radius:3px;color:white;cursor:pointer">Cancelar</button>
     </div>
   </div>
 
@@ -1364,8 +1365,6 @@ body::before {
         let gameState = null;
         let selectedCard = null;
         let actionMode = null;
-        let moveMode = false;
-        let firstSelection = null;
         let equipMode = false;
         let selectedItemForEquip = null;
         let graveyardCards = [];
@@ -1946,9 +1945,6 @@ body::before {
                     timerElement.style.display = 'none';
                 }
 
-                if (data.current_turn !== currentUsername && moveMode) {
-                    cancelMoveMode();
-                }
             }
             if (data.started && data.current_turn === currentUsername && !data.current_player_dead) {
                 if (!isTimerRunning) {
@@ -2398,9 +2394,6 @@ body::before {
 
             // Alerts: só o autor (evita spam pra sala inteira)
             if (data.action === 'swap_positions' && data.result && data.result.success) {
-                if (moveMode && isActor) {
-                    cancelMoveMode();
-                }
                 if (isActor) {
                     Swal.fire({
                         icon: 'success',
@@ -3364,7 +3357,7 @@ body::before {
                     const slot = createBaseSlot(card, 'attack', index, false);
                     slot.onclick = () => selectBase('attack', index, card);
                     if (card) {
-                        slot.title = 'Clique para detalhes · botão direito: menu';
+                        slot.title = 'Arraste para outra base para trocar · clique: detalhes · botão direito: menu';
                         slot.oncontextmenu = (evt) => showOwnCardMenu(evt, card, 'attack', index);
                     }
                     attackBases.appendChild(slot);
@@ -3379,7 +3372,7 @@ body::before {
                     const slot = createBaseSlot(card, 'defense', index, false);
                     slot.onclick = () => selectBase('defense', index, card);
                     if (card) {
-                        slot.title = 'Clique para detalhes · botão direito: menu';
+                        slot.title = 'Arraste para outra base para trocar · clique: detalhes · botão direito: menu';
                         slot.oncontextmenu = (evt) => showOwnCardMenu(evt, card, 'defense', index);
                     }
                     defenseBases.appendChild(slot);
@@ -3506,6 +3499,9 @@ body::before {
             }
             
             slot.onclick = (evt) => selectBase(type, index, card, evt);
+            if (!isOpponent && card) {
+                makeBaseSlotDraggable(slot, card, type, index);
+            }
 
             if (equipMode && card && card.type === 'creature' && !isOpponent) {
                 slot.classList.add('creature-highlight');
@@ -3536,9 +3532,117 @@ body::before {
             return div;
         }
 
-        // Arrastar criaturas (e armadilhas na defesa) da mão para as bases próprias.
+        // Arrastar cartas em campo entre bases, e da mão para as bases próprias.
         // Usa Pointer Events para funcionar com mouse e toque, sem novos eventos Socket.IO.
         let handDragState = null;
+        let baseDragState = null;
+
+        function makeBaseSlotDraggable(slot, card, baseType, baseIndex) {
+            slot.classList.add('draggable-base');
+
+            // Captura o clique gerado depois do pointerup para não abrir detalhes.
+            // (os handlers de clique são atribuídos fora desta função)
+            slot.addEventListener('click', function(evt) {
+                if (slot.dataset.dragSuppressClick !== '1') return;
+                delete slot.dataset.dragSuppressClick;
+                evt.preventDefault();
+                evt.stopImmediatePropagation();
+            }, true);
+
+            slot.addEventListener('pointerdown', function(e) {
+                if (e.pointerType === 'mouse' && e.button !== 0) return;
+                if (equipMode || selectedCard || actionMode === 'play') return;
+                if (!gameState || gameState.current_turn !== currentUsername) return;
+                const rect = slot.getBoundingClientRect();
+                baseDragState = {
+                    pointerId: e.pointerId,
+                    slot: slot,
+                    sourceType: baseType,
+                    sourceIndex: baseIndex,
+                    startX: e.clientX,
+                    startY: e.clientY,
+                    offsetX: e.clientX - rect.left,
+                    offsetY: e.clientY - rect.top,
+                    moved: false,
+                    ghost: null,
+                    target: null,
+                };
+                try { slot.setPointerCapture(e.pointerId); } catch (err) {}
+            });
+
+            slot.addEventListener('pointermove', function(e) {
+                const state = baseDragState;
+                if (!state || state.pointerId !== e.pointerId || state.slot !== slot) return;
+                if (!state.moved) {
+                    if (Math.abs(e.clientX - state.startX) + Math.abs(e.clientY - state.startY) < 8) return;
+                    state.moved = true;
+                    slot.classList.add('is-dragging-base');
+
+                    const ghost = slot.cloneNode(true);
+                    ghost.classList.remove('is-dragging-base', 'drag-over', 'invalid');
+                    ghost.classList.add('drag-base-ghost');
+                    ghost.style.width = `${slot.offsetWidth}px`;
+                    ghost.style.height = `${slot.offsetHeight}px`;
+                    ghost.style.left = `${e.clientX - state.offsetX}px`;
+                    ghost.style.top = `${e.clientY - state.offsetY}px`;
+                    document.body.appendChild(ghost);
+                    state.ghost = ghost;
+                }
+
+                e.preventDefault();
+                state.ghost.style.left = `${e.clientX - state.offsetX}px`;
+                state.ghost.style.top = `${e.clientY - state.offsetY}px`;
+
+                const under = document.elementFromPoint(e.clientX, e.clientY);
+                let target = under && under.closest ? under.closest('#player-area .base-slot') : null;
+                if (target === slot) target = null;
+                if (state.target && state.target !== target) state.target.classList.remove('drag-over');
+                state.target = target;
+                if (target) target.classList.add('drag-over');
+            });
+
+            function finishDrag(e, allowDrop) {
+                const state = baseDragState;
+                if (!state || state.pointerId !== e.pointerId || state.slot !== slot) return;
+                baseDragState = null;
+                if (state.ghost) state.ghost.remove();
+                slot.classList.remove('is-dragging-base');
+                document.querySelectorAll('#player-area .base-slot.drag-over').forEach(s => {
+                    s.classList.remove('drag-over');
+                });
+                try { slot.releasePointerCapture(e.pointerId); } catch (err) {}
+
+                if (state.moved) {
+                    slot.dataset.dragSuppressClick = '1';
+                    setTimeout(() => { delete slot.dataset.dragSuppressClick; }, 350);
+                }
+                if (allowDrop && state.moved && state.target) {
+                    swapCardsByDrag(
+                        { type: state.sourceType, index: state.sourceIndex },
+                        { type: state.target.dataset.type, index: Number(state.target.dataset.index) }
+                    );
+                }
+            }
+
+            slot.addEventListener('pointerup', (e) => finishDrag(e, true));
+            slot.addEventListener('pointercancel', (e) => finishDrag(e, false));
+        }
+
+        function swapCardsByDrag(source, target) {
+            if (!source || !target) return;
+            if (!gameState || gameState.current_turn !== currentUsername) return;
+            if (source.type === target.type && source.index === target.index) return;
+            socket.emit('player_action', {
+                game_id: gameId,
+                action: 'swap_positions',
+                params: {
+                    pos1_type: source.type,
+                    pos1_index: source.index,
+                    pos2_type: target.type,
+                    pos2_index: target.index
+                }
+            });
+        }
 
         function canDropCardOnBase(card, baseType) {
             if (!card) return false;
@@ -3916,13 +4020,6 @@ body::before {
                 {
                     icon: '👁️', label: 'Ver detalhes / desequipar',
                     run: () => showCardDetails(card, currentUsername, baseType, index, false),
-                },
-                {
-                    icon: '🔄', label: 'Mover / trocar posição',
-                    disabled: !gameState || gameState.current_turn !== currentUsername,
-                    hint: gameState && gameState.current_turn !== currentUsername
-                        ? 'Só no seu turno' : '',
-                    run: () => document.getElementById('move-mode-btn').click(),
                 },
             ];
             if (card.id === 'fenix') {
@@ -4353,14 +4450,8 @@ body::before {
                 return;
             }
             
-            if (moveMode) {
-                // Modo de troca ativo
-                handleMoveSelection(type, index);
-                return;
-            }
-            
             // Modo normal (jogar carta): sem ação pendente, mostra os detalhes da carta em campo
-            if (!selectedCard && actionMode !== 'move') {
+            if (!selectedCard) {
                 if (card) {
                     const readOnly = !gameState || gameState.current_turn !== currentUsername;
                     showCardDetails(card, currentUsername, type, index, false, readOnly);
@@ -4429,87 +4520,6 @@ body::before {
                 actionMode = null;
             }
         }
-        function handleMoveSelection(type, index) {
-            if (!firstSelection) {
-                // Primeira seleção
-                firstSelection = { type, index };
-                
-                // Destacar a base selecionada
-                const slot = document.querySelector(`.base-slot[data-type="${type}"][data-index="${index}"]`);
-                if (slot) {
-                    slot.classList.add('selected-for-move');
-                }
-                
-                Swal.fire({
-                    title: 'Primeira posição selecionada',
-                    text: `Agora clique na segunda posição para trocar`,
-                    icon: 'info',
-                    timer: 1500,
-                    showConfirmButton: false,
-                    background: '#1a1a2e',
-                    color: '#fff'
-                });
-            } else {
-                // Segunda seleção - realizar troca
-                const secondSelection = { type, index };
-                
-                // Se clicou na mesma posição, cancelar
-                if (firstSelection.type === secondSelection.type && 
-                    firstSelection.index === secondSelection.index) {
-                    
-                    // Remover destaque
-                    document.querySelectorAll('.base-slot.selected-for-move').forEach(slot => {
-                        slot.classList.remove('selected-for-move');
-                    });
-                    
-                    firstSelection = null;
-                    
-                    Swal.fire({
-                        title: 'Troca cancelada',
-                        text: 'Você selecionou a mesma posição',
-                        icon: 'info',
-                        timer: 1500,
-                        showConfirmButton: false,
-                        background: '#1a1a2e',
-                        color: '#fff'
-                    });
-                    return;
-                }
-                
-                // Desabilitar o botão de modo troca durante a ação
-                const moveBtn = document.getElementById('move-mode-btn');
-                if (moveBtn) moveBtn.disabled = true;
-                
-                // Realizar troca via socket
-                socket.emit('player_action', {
-                    game_id: gameId,
-                    action: 'swap_positions',
-                    params: {
-                        pos1_type: firstSelection.type,
-                        pos1_index: firstSelection.index,
-                        pos2_type: secondSelection.type,
-                        pos2_index: secondSelection.index
-                    }
-                });
-                
-                // Remover destaque das bases
-                document.querySelectorAll('.base-slot.selected-for-move').forEach(slot => {
-                    slot.classList.remove('selected-for-move');
-                });
-                
-                // Sair do modo de troca (será confirmado pelo action_success)
-                firstSelection = null;
-                
-                // Pequeno timeout para garantir que a ação foi processada
-                setTimeout(() => {
-                    // Só sai do modo se ainda estiver em modo de troca
-                    if (moveMode) {
-                        cancelMoveMode();
-                    }
-                }, 500);
-            }
-        }
-        
         function selectTarget(targetUsername) {
             if (gameState.current_turn !== currentUsername) {
                 Swal.fire({
@@ -5621,58 +5631,6 @@ body::before {
         // UI Event Listeners
         // | (Pegar carta)
         document.getElementById('draw-btn').addEventListener('click', drawCard);
-        // | (Mover carta)
-        document.getElementById('move-mode-btn').addEventListener('click', function() {
-            if (gameState.current_turn !== currentUsername) {
-                Swal.fire({
-                    icon: 'error',
-                    title: 'Não é seu turno!',
-                    background: '#1a1a2e',
-                    color: '#fff',
-                    confirmButtonColor: '#ffd700'
-                });
-                return;
-            }
-            
-            // Se já estiver em modo de troca, cancelar
-            if (moveMode) {
-                cancelMoveMode();
-                return;
-            }
-            
-            // Verificar se há pelo menos duas cartas em campo para trocar
-            const playerData = gameState.players[currentUsername];
-            const cardsInField = [
-                ...playerData.attack_bases.filter(c => c),
-                ...playerData.defense_bases.filter(c => c)
-            ];
-            
-            if (cardsInField.length < 2) {
-                Swal.fire({
-                    icon: 'info',
-                    title: 'Sem cartas suficientes',
-                    text: 'Você precisa de pelo menos 2 cartas em campo para trocar',
-                    background: '#1a1a2e',
-                    color: '#fff',
-                    confirmButtonColor: '#ffd700'
-                });
-                return;
-            }
-            
-            moveMode = true;
-            firstSelection = null;
-            document.getElementById('move-mode-indicator').style.display = 'block';
-            
-            Swal.fire({
-                title: '🔄 Modo Troca Ativado',
-                text: 'Clique em duas posições (ataque ou defesa) para trocar as cartas',
-                icon: 'info',
-                timer: 2000,
-                showConfirmButton: false,
-                background: '#1a1a2e',
-                color: '#fff'
-            });
-        });
         // | (Entrar ou sair do modo de equipar)
         document.getElementById('equip-mode-btn').addEventListener('click', function() {
             if (gameState.current_turn !== currentUsername) {
@@ -6626,36 +6584,6 @@ body::before {
                 slot.classList.remove('selected-for-equip', 'creature-highlight');
             });
         }
-        window.cancelMoveMode = function() {
-            console.log('Cancelando modo de troca');
-            moveMode = false;
-            firstSelection = null;
-            
-            // Remover indicador visual
-            const indicator = document.getElementById('move-mode-indicator');
-            if (indicator) {
-                indicator.style.display = 'none';
-            }
-            
-            // Remover destaque de todas as bases
-            document.querySelectorAll('.base-slot.selected-for-move').forEach(slot => {
-                slot.classList.remove('selected-for-move');
-            });
-            
-            // Remover destaque de qualquer base selecionada
-            document.querySelectorAll('.base-slot').forEach(slot => {
-                slot.classList.remove('selected-for-move', 'creature-highlight');
-            });
-            
-            // Reabilitar o botão de modo troca
-            const moveBtn = document.getElementById('move-mode-btn');
-            if (moveBtn) {
-                moveBtn.disabled = false;
-            }
-            
-            console.log('Modo de troca cancelado');
-        }
-
         // Execuções em background
         // | 
         function startTurnTimer() {
