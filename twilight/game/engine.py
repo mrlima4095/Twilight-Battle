@@ -10,6 +10,14 @@ from twilight.extensions import socketio
 from twilight.game.chat import broadcast_system_message
 from twilight.game.rituals import RitualManager
 
+
+# Dados de combate: um dado por base ocupada.
+# Ataque: 1 = 50%, 2 = 75%, 3-5 = 100%, 6 = 150% do poder da carta.
+ATTACK_DICE_MULTIPLIERS = {1: 0.5, 2: 0.75, 3: 1.0, 4: 1.0, 5: 1.0, 6: 1.5}
+# Defesa: 1 = 0%, 2-3 = 25%, 4-5 = 50%, 6 = 100% do dano total do ataque.
+DEFENSE_DICE_SHARES = {1: 0.0, 2: 0.25, 3: 0.25, 4: 0.5, 5: 0.5, 6: 1.0}
+
+
 class Game:
     def __init__(self, game_id, creator, config=None):
         # Configurações da sala
@@ -1224,6 +1232,38 @@ class Game:
         if not attacker or not defender:
             return {'success': False, 'message': 'Dados do jogador não encontrados'}
         
+        # Dados de combate: só valem quando TODAS as bases dos dois lados estão
+        # ocupadas. Um dado por base (3 ou 5 no ataque, 6 ou 1 na defesa).
+        atk_slots = list(attacker['attack_bases'])
+        def_slots = list(defender['defense_bases'])
+        all_attack_filled = bool(atk_slots) and all(
+            card and card.get('type') == 'creature' and not card.get('petrified')
+            for card in atk_slots
+        )
+        all_defense_filled = bool(def_slots) and all(
+            card and card.get('type') in ('creature', 'trap') for card in def_slots
+        )
+        active_trap_in_field = any(
+            card and card.get('type') == 'trap' for card in def_slots
+        )
+        use_dice = all_attack_filled and all_defense_filled
+        # Armadilha em campo substitui os dados de defesa pelo efeito dela.
+        use_defense_dice = use_dice and not active_trap_in_field
+
+        attack_dice = []
+        defense_dice = []
+        defense_shares = {}
+        dice_payload = None
+        if use_dice:
+            dice_payload = {
+                'mode': 'dice',
+                'attacker_name': attacker['name'],
+                'target_name': defender['name'],
+                'attack': attack_dice,
+                'defense': defense_dice,
+                'trap_skip': active_trap_in_field,
+            }
+
         # Calcular poder de ataque
         has_attack_cards = False
         attack_power = 0
@@ -1233,6 +1273,17 @@ class Game:
             if card and card.get('type') == 'creature' and not card.get('petrified'):
                 has_attack_cards = True
                 card_attack = card.get('attack', 0)
+                if use_dice:
+                    face = random.randint(1, 6)
+                    multiplier = ATTACK_DICE_MULTIPLIERS[face]
+                    card_attack = int(round(card_attack * multiplier))
+                    attack_dice.append({
+                        'side': 'attack',
+                        'slot': i + 1,
+                        'label': f'⚔️ Ataque {i + 1}',
+                        'face': face,
+                        'percent': int(multiplier * 100),
+                    })
                 attack_power += card_attack
                 attacking_cards.append({
                     'card': card,
@@ -1270,6 +1321,13 @@ class Game:
                 if eff.get('type') == 'silence' and eff.get('duration', 0) > 0:
                     skip_traps = True
                     break
+
+        if dice_payload and active_trap_in_field:
+            # Silêncio impede o efeito; nesse caso os dados de defesa também não
+            # entram (a armadilha não é criatura), mas o modal não deve dizer que
+            # o efeito foi usado.
+            dice_payload['trap_skip'] = not skip_traps
+            dice_payload['trap_silenced'] = bool(skip_traps)
 
         # Coletar armadilhas do defensor
         trap_cards = []
@@ -1316,7 +1374,8 @@ class Game:
                             'damage': reflected_damage,
                             'message': f'🪞 Dano refletido! {attacker["name"]} sofreu {result["damage_taken"]} de dano!'
                         }],
-                        'log': result['log']
+                        'log': result['log'],
+                        'dice': dice_payload,
                     }
                 elif trap_result.get('type') == 'cheat_pass_damage':
                     # Armadilha Cheat - passar dano para próximo jogador
@@ -1354,7 +1413,8 @@ class Game:
                             }],
                             'cheat_transferred': True,
                             'original_target': target_username,
-                            'log': result['log']
+                            'log': result['log'],
+                            'dice': dice_payload,
                         }
                 elif trap_result.get('cancel_attack', False):
                     # Armadilha que cancela o ataque
@@ -1362,11 +1422,29 @@ class Game:
                         'success': True,
                         'attack_cancelled': True,
                         'trap_effects': trap_effects,
-                        'message': '⚠️ O ataque foi cancelado por uma armadilha!'
+                        'message': '⚠️ O ataque foi cancelado por uma armadilha!',
+                        'dice': dice_payload,
                     }
                 else:
                     # Outros efeitos de armadilha
                     trap_effects.extend(trap_result.get('effects', []) if isinstance(trap_result, dict) else [trap_result])
+
+        # Dados de defesa: um por base, tirados juntos. Define quanto cada carta
+        # pode absorver do dano total (1=0%, 2-3=25%, 4-5=50%, 6=100%).
+        if use_defense_dice:
+            for i, card in enumerate(defender['defense_bases']):
+                if not (card and card.get('type') == 'creature'):
+                    continue
+                face = random.randint(1, 6)
+                share = DEFENSE_DICE_SHARES[face]
+                defense_shares[i] = share
+                defense_dice.append({
+                    'side': 'defense',
+                    'slot': i + 1,
+                    'label': f'🛡️ Defesa {i + 1}',
+                    'face': face,
+                    'percent': int(share * 100),
+                })
 
         # Se chegou aqui, não houve armadilha que cancelou/refletiu/transferiu o ataque
         # Processar dano normalmente usando apply_damage_to_player
@@ -1374,7 +1452,12 @@ class Game:
         # Passar a mão do atacante para verificar Oráculo
         self.attacker_hand_for_oracle = attacker['hand']
         
-        result = self.apply_damage_to_player(target_username, attack_power, is_reflected=False)
+        result = self.apply_damage_to_player(
+            target_username,
+            attack_power,
+            is_reflected=False,
+            defense_shares=defense_shares if use_defense_dice else None,
+        )
         
         # Limpar
         delattr(self, 'attacker_hand_for_oracle')
@@ -1430,6 +1513,7 @@ class Game:
             'trap_effects': trap_effects,
             'cards_healed': result.get('cards_healed', []),
             'creature_effects': creature_effects,
+            'dice': dice_payload,
         }
 
     def apply_medusa_petrify(self, defender, attacker_username):
@@ -1610,7 +1694,8 @@ class Game:
 
         return info
 
-    def apply_damage_to_player(self, target_username, damage_amount, is_reflected=False, skip_talisman=False):
+    def apply_damage_to_player(self, target_username, damage_amount, is_reflected=False,
+                               skip_talisman=False, defense_shares=None):
         """
         Aplica dano a um jogador respeitando suas defesas (criaturas, talismãs, etc)
         A ORDEM de absorção: defesa índice 0→5, depois ataque índice 0→2
@@ -1620,6 +1705,8 @@ class Game:
             damage_amount: Quantidade de dano a ser aplicada
             is_reflected: Se o dano é refletido (para mensagens diferenciadas)
             skip_talisman: Se deve pular a verificação do Talismã da Imortalidade
+            defense_shares: Fatia máxima (0 a 1) do dano total que cada índice de
+                defesa pode absorver, sorteada pelos dados de defesa.
         
         Returns:
             dict: Resultado da aplicação do dano
@@ -1677,8 +1764,18 @@ class Game:
         # ORDEM 1: Absorver dano pelas cartas de DEFESA (índice 0 → 5)
         apollo_healed = 0
         for def_card in defense_cards:
-            if remaining_damage <= 0:
-                break
+            # Com dados, cada defesa só absorve até a fatia sorteada para ela.
+            # O que sobra segue para a próxima carta/linha, como no dano normal.
+            if defense_shares is None:
+                incoming = remaining_damage
+                pass_through = 0
+            else:
+                limit = int(round(damage_amount * defense_shares.get(def_card['index'], 0.0)))
+                incoming = min(remaining_damage, limit)
+                pass_through = remaining_damage - incoming
+            if incoming <= 0:
+                remaining_damage = pass_through
+                continue
             
             card = def_card['card']
             # Vida lida na hora: a Ninfa pode ter curado esta carta na linha de fogo
@@ -1688,14 +1785,14 @@ class Game:
             # Apollo (defesa): dano < 1000 que o atinge → cura o JOGADOR pelo valor
             # total do golpe, mas a CARTA Apollo sofre só a metade do dano.
             if (
-                remaining_damage > 0
-                and remaining_damage < int(card.get('apollo_guard_threshold', 1000))
+                incoming > 0
+                and incoming < int(card.get('apollo_guard_threshold', 1000))
                 and (
                     card.get('id') == 'apollo'
                     or card.get('ability') == 'apollo_guard'
                 )
             ):
-                hit = remaining_damage
+                hit = incoming
                 heal = hit
                 card_damage = max(1, hit // 2) if hit > 0 else 0  # metade (mín. 1 se hit>0)
 
@@ -1735,11 +1832,11 @@ class Game:
                     )
                 except Exception:
                     pass
-                remaining_damage = 0
-                break
+                remaining_damage = pass_through
+                continue
             
-            if remaining_damage >= card_life:
-                overflow = remaining_damage - card_life
+            if incoming >= card_life:
+                overflow = incoming - card_life
                 self._damage_armor(card, card_life)
                 destroyed = self._destroy_card_on_attack(
                     target_username, 'defense_bases', def_card['index'], card,
@@ -1747,15 +1844,19 @@ class Game:
                 )
                 cards_healed.extend(destroyed.get('healed', []))
                 damage_log.append(f"{card['name']} (defesa) foi destruída{reflected_text}")
-                # Ninfa absorve o restante e não deixa dano passar adiante
-                remaining_damage = 0 if destroyed.get('healed') or self._is_ninfa(card) else overflow
+                # Ninfa absorve o overflow, mas o que ficou de fatias anteriores
+                # segue na ordem; o restante vai para as bases de ataque e a vida.
+                if destroyed.get('healed') or self._is_ninfa(card):
+                    remaining_damage = pass_through
+                else:
+                    remaining_damage = overflow + pass_through
             else:
-                new_life = card_life - remaining_damage
+                new_life = card_life - incoming
                 card['life'] = new_life
-                self._damage_armor(card, remaining_damage)
-                cards_damaged.append(f"{card['name']} (defesa) (-{remaining_damage}❤️)")
-                damage_log.append(f"{card['name']} (defesa) recebeu {remaining_damage} de dano (vida restante: {new_life}){reflected_text}")
-                remaining_damage = 0
+                self._damage_armor(card, incoming)
+                cards_damaged.append(f"{card['name']} (defesa) (-{incoming}❤️)")
+                damage_log.append(f"{card['name']} (defesa) recebeu {incoming} de dano (vida restante: {new_life}){reflected_text}")
+                remaining_damage = pass_through
         
         # ORDEM 2: Absorver dano pelas cartas de ATAQUE (índice 0 → 2)
         for atk_card in attack_cards:

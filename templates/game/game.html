@@ -666,6 +666,23 @@ body::before {
 }
 .chat-message.attack-report { cursor: pointer; border-left: 3px solid var(--gold); }
 .chat-message.attack-report:hover { background: rgba(240,193,75,.12); }
+/* Dados de combate: caem todos de uma vez no modal do ataque */
+.dice-stage { display: flex; flex-wrap: wrap; justify-content: center; gap: 14px; margin: 10px 0; }
+.dice-face {
+  width: 46px; height: 46px; display: flex; align-items: center; justify-content: center;
+  font-size: 1.5rem; font-weight: 800; color: #1a1020;
+  background: linear-gradient(135deg, #fff6d0, #f0c14b); border: 2px solid #fff6d0;
+  border-radius: 10px; box-shadow: 0 8px 18px rgba(240,193,75,.35);
+  animation: dice-drop .45s cubic-bezier(.2,.8,.3,1.2) both;
+}
+.dice-face.defense {
+  background: linear-gradient(135deg, #d8f5ff, #5ee7ff); border-color: #d8f5ff;
+  box-shadow: 0 8px 18px rgba(94,231,255,.3);
+}
+@keyframes dice-drop {
+  from { opacity: 0; transform: translateY(-90px) rotate(-25deg) scale(.7); }
+  to { opacity: 1; transform: translateY(0) rotate(0) scale(1); }
+}
 .chat-message .username { color: var(--gold); font-weight: 700; margin-right: 6px; }
 .chat-message .timestamp { color: var(--muted); font-size: .7rem; margin-left: 6px; }
 .chat-message .message { color: var(--text); }
@@ -2384,6 +2401,8 @@ body::before {
             }
             else if (data.action === 'attack' && data.result) {
                 const r = data.result;
+                // Dados de combate aparecem para TODA a sala.
+                if (r.dice && r.dice.mode === 'dice') showDiceModal(r.dice);
                 const targetId = r.visual_target || r.target || r.original_target;
                 const targetName = r.visual_target_name || r.target_name;
                 const iAmTarget = currentUsername === targetId || currentUsername === targetName;
@@ -2483,6 +2502,50 @@ body::before {
                 const pos = str.match(/\((ataque|defesa)\)/i);
                 const where = pos ? pos[1].toLowerCase() : 'campo';
                 return `??? (${where})`;
+            });
+        }
+
+        function showDiceModal(dice) {
+            if (!dice || dice.mode !== 'dice') return;
+            const attacker = dice.attacker_name || 'Alguém';
+            const target = dice.target_name || 'um oponente';
+            const facesHtml = (list) => (list || []).map((d) => `
+                <div style="display:flex;flex-direction:column;align-items:center;gap:3px;">
+                    <div class="dice-face ${d.side === 'defense' ? 'defense' : ''}">${Number(d.face) || 1}</div>
+                    <small style="color:#b8b0cc;font-size:.7rem;">${escapeHtml(d.label || '')}</small>
+                    <strong style="color:#f0c14b;font-size:.78rem;">${Number(d.percent) || 0}%</strong>
+                </div>`).join('');
+
+            const attackHtml = (dice.attack || []).length
+                ? `<div class="dice-stage">${facesHtml(dice.attack)}</div>`
+                : '';
+            const defenseHtml = dice.trap_skip
+                ? '<p style="color:#ffa500;">🪤 Armadilha ativa: sem dados de defesa — o efeito da armadilha foi usado!</p>'
+                : (dice.trap_silenced
+                    ? '<p style="color:#b8b0cc;">🔇 Armadilha silenciada: sem dados de defesa e sem efeito.</p>'
+                    : ((dice.defense || []).length
+                        ? `<div class="dice-stage">${facesHtml(dice.defense)}</div>`
+                        : ''));
+
+            Swal.fire({
+                title: `🎲 ${escapeHtml(attacker)} → ${escapeHtml(target)}`,
+                html: `
+                    <div style="color:#fff;text-align:center;">
+                        <h3 style="color:#ffd700;font-size:1rem;margin-bottom:2px;">⚔️ Dados de ataque</h3>
+                        <small style="color:#b8b0cc;">1 = 50% · 2 = 75% · 3-5 = 100% · 6 = 150% da carta</small>
+                        ${attackHtml}
+                        <h3 style="color:#5ee7ff;font-size:1rem;margin-top:12px;margin-bottom:2px;">🛡️ Dados de defesa</h3>
+                        <small style="color:#b8b0cc;">1 = 0% · 2-3 = 25% · 4-5 = 50% · 6 = 100% do dano total</small>
+                        ${defenseHtml}
+                    </div>
+                `,
+                width: 'min(560px, calc(100vw - 24px))',
+                background: '#1a1a2e',
+                color: '#fff',
+                confirmButtonColor: '#f0c14b',
+                showConfirmButton: false,
+                timer: 6500,
+                timerProgressBar: true,
             });
         }
 

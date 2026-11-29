@@ -113,6 +113,7 @@ def create_report(game, attacker, target, result, context=None):
             'cards_healed': list(result.get('cards_healed') or []),
             'trap_effects': list(result.get('trap_effects') or []),
             'creature_effects': list(result.get('creature_effects') or []),
+            'dice': result.get('dice'),
             'log': list(result.get('log') or []),
         },
     }
@@ -212,6 +213,31 @@ def _list_items(items, show_details, empty='Nenhuma', hidden='Detalhes ocultos')
     return '<br>'.join(rendered)
 
 
+def _dice_section(dice):
+    if not isinstance(dice, dict) or dice.get('mode') != 'dice':
+        return ''
+    lines = []
+    for side, label in (('attack', '⚔️ Ataque'), ('defense', '🛡️ Defesa')):
+        faces = dice.get(side) or []
+        if not faces:
+            continue
+        rendered = []
+        for item in faces:
+            if not isinstance(item, dict):
+                continue
+            rendered.append(
+                f"{_e(item.get('label'))}: 🎲 {_e(item.get('face'))} "
+                f"({_e(item.get('percent'))}%)"
+            )
+        if rendered:
+            lines.append(f"<strong>{label}</strong><br>" + '<br>'.join(rendered))
+    if dice.get('trap_skip'):
+        lines.append('🪤 Armadilha ativa: sem dados de defesa; efeito da armadilha usado.')
+    if dice.get('trap_silenced'):
+        lines.append('🔇 Armadilha silenciada: sem dados de defesa e sem efeito.')
+    return _section('🎲 Dados do combate', '<br>'.join(lines)) if lines else ''
+
+
 def _effects(items, show_details, hidden='Detalhes ocultos pela névoa'):
     if not items:
         return 'Nenhum'
@@ -289,6 +315,7 @@ def render_report_html(report, viewer, viewer_is_admin=False):
                 if statuses else ''
             ),
         )
+        + _dice_section(result.get('dice'))
         + _section(
             '⚔️ Cartas de ataque',
             _list_items(context.get('attacker_bases'), show_attacker_bases, 'Nenhuma carta em ataque', fog_note),
