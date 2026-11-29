@@ -181,10 +181,14 @@ def test_repeated_play_and_draw_errors_are_toasts():
     assert 'function showActionToast(message, icon)' in html
     assert "position: 'top-end'" in html
     assert 'timerProgressBar: true' in html
-    assert "/já (jogou|comprou)/i.test(message)" in html
+    assert 'function isToastableActionError(message)' in html
+    assert "/já (usou|usado|jogou|comprou|atacou|realizou|fez)/i.test(message)" in html
+    assert "/neste turno|por turno|por rodada|limite de ações/i.test(message)" in html
+    assert "/usos restantes|esgotado/i.test(message)" in html
     assert "/só pode ser usada por/i.test(message)" in html
     assert "/já tem um item no slot/i.test(message)" in html
     assert "/slot de .* já está ocupado/i.test(message)" in html
+    assert "if (isToastableActionError(message))" in html
     assert "showActionToast(message, 'warning');\n                return;" in html
 
 

@@ -2466,6 +2466,21 @@ body::before {
             });
         }
 
+        // Limites por turno/rodada e erros leves de equipamento viram toast.
+        function isToastableActionError(message) {
+            return (
+                /já (usou|usado|jogou|comprou|atacou|realizou|fez)/i.test(message)
+                || /neste turno|por turno|por rodada|limite de ações/i.test(message)
+                || /usos restantes|esgotado/i.test(message)
+                || /só pode ser usada por/i.test(message)
+                || /já tem um item no slot/i.test(message)
+                || /slot de .* já está ocupado/i.test(message)
+                || /item sem slot de equipamento/i.test(message)
+                || /não pode ser equipada em/i.test(message)
+                || /carta não encontrada na mão/i.test(message)
+            );
+        }
+
         socket.on('action_error', function(data) {
             console.error('Erro na ação:', data);
             // Partida já acabou — não spamma erro de ação
@@ -2482,15 +2497,7 @@ body::before {
             
             const message = String(data.message || '');
             // Erros leves de turno/equipamento não devem travar a tela com alert.
-            if (
-                /já (jogou|comprou)/i.test(message)
-                || /só pode ser usada por/i.test(message)
-                || /já tem um item no slot/i.test(message)
-                || /slot de .* já está ocupado/i.test(message)
-                || /item sem slot de equipamento/i.test(message)
-                || /não pode ser equipada em/i.test(message)
-                || /carta não encontrada na mão/i.test(message)
-            ) {
+            if (isToastableActionError(message)) {
                 showActionToast(message, 'warning');
                 return;
             }
