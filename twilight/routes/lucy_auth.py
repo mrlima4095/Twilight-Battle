@@ -84,16 +84,33 @@ def lucy_callback():
 
     try:
         tokens = lucy_oidc.exchange_code(code, str(pending.get('verifier') or ''))
-        claims = lucy_oidc.fetch_claims(tokens)
-        username = lucy_oidc.provision(claims)
-        if not is_account_active(get_account(username)):
-            return _login_error('account_disabled')
     except lucy_oidc.OidcError as exc:
-        logger.error('[lucy-oidc] falha no callback: %s', exc)
-        return _login_error('login_failed')
+        logger.error('[lucy-oidc] falha ao trocar código: %s', exc)
+        return _login_error('token_failed')
     except Exception:
-        logger.exception('[lucy-oidc] erro inesperado no callback')
-        return _login_error('login_failed')
+        logger.exception('[lucy-oidc] erro inesperado ao trocar código')
+        return _login_error('token_failed')
+
+    try:
+        claims = lucy_oidc.fetch_claims(tokens)
+    except lucy_oidc.OidcError as exc:
+        logger.error('[lucy-oidc] falha ao ler claims: %s', exc)
+        return _login_error('claims_failed')
+    except Exception:
+        logger.exception('[lucy-oidc] erro inesperado ao ler claims')
+        return _login_error('claims_failed')
+
+    try:
+        username = lucy_oidc.provision(claims)
+    except lucy_oidc.OidcError as exc:
+        logger.error('[lucy-oidc] falha ao provisionar conta: %s', exc)
+        return _login_error('account_failed')
+    except Exception:
+        logger.exception('[lucy-oidc] erro inesperado ao provisionar conta')
+        return _login_error('account_failed')
+
+    if not is_account_active(get_account(username)):
+        return _login_error('account_disabled')
 
     target = lucy_oidc.safe_next(pending.get('next'))
     return _set_auth_cookie(redirect(target), create_token(username))

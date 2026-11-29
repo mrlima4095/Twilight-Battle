@@ -7,6 +7,7 @@ de OIDC: depois do callback a conta local é provisionada e o login segue igual.
 import base64
 import hashlib
 import json
+import logging
 import re
 import secrets
 import threading
@@ -25,6 +26,9 @@ from twilight.auth.service import hash_password, update_account, upsert_account
 from twilight.config import now_sp_iso
 from twilight.offload import run_offloop
 from twilight.storage.db import account_exists, find_linked_account, get_account as get_account_record
+
+
+logger = logging.getLogger(__name__)
 
 
 class OidcError(Exception):
@@ -190,12 +194,16 @@ def fetch_claims(tokens: dict) -> dict:
         doc = discovery()
         endpoint = doc.get('userinfo_endpoint')
         if endpoint and tokens.get('access_token'):
+            info = {}
             try:
-                info = _http_json(endpoint, headers={
+                payload = _http_json(endpoint, headers={
                     'Authorization': f"Bearer {tokens['access_token']}",
                 })
-            except OidcError:
-                info = {}
+                if isinstance(payload, dict):
+                    info = payload
+            except Exception as exc:
+                # userinfo é enriquecimento (inclusive a foto): nunca derruba o login.
+                logger.warning('[lucy-oidc] userinfo indisponível: %s', exc)
             for field in ('name', 'preferred_username', 'email', 'email_verified', 'picture'):
                 if not claims.get(field) and field in info:
                     claims[field] = info[field]
@@ -232,7 +240,12 @@ def provision(claims: dict) -> str:
     username = linked[0] if linked else None
     display_name = str(claims.get('name') or claims.get('preferred_username') or sub)[:120]
     email = str(claims.get('email') or '')[:200]
-    picture = avatars.normalize_url(claims.get('picture'))
+    try:
+        picture = avatars.normalize_url(claims.get('picture'))
+    except Exception as exc:
+        # Sincronização de foto é opcional: o login não pode depender dela.
+        logger.warning('[lucy-oidc] foto da Lucy ignorada: %s', exc)
+        picture = ''
     # Lucy já confirma o email do usuário: a conta entra pronta, sem precisar
     # passar pela verificação local exigida no cadastro por senha.
     link_fields = {

@@ -211,6 +211,48 @@ def test_fetch_claims_gets_picture_from_userinfo(monkeypatch):
     assert claims['picture'] == 'https://chat.opentty.fun/avatars/userinfo.png'
 
 
+def test_fetch_claims_survives_broken_userinfo(monkeypatch):
+    monkeypatch.setattr(
+        lucy_oidc,
+        'verify_id_token',
+        lambda token: {'sub': 'lucy-sub-avatar-3', 'name': 'Sem Picture', 'email': 'y@chat.opentty.fun'},
+    )
+    monkeypatch.setattr(
+        lucy_oidc,
+        'discovery',
+        lambda: {'userinfo_endpoint': 'https://chat.opentty.fun/sso/userinfo'},
+    )
+
+    def boom(*args, **kwargs):
+        raise RuntimeError('userinfo caiu')
+
+    monkeypatch.setattr(lucy_oidc, '_http_json', boom)
+    claims = lucy_oidc.fetch_claims({'id_token': 'id', 'access_token': 'access'})
+    assert claims['sub'] == 'lucy-sub-avatar-3'
+    assert 'picture' not in claims
+
+    monkeypatch.setattr(lucy_oidc, '_http_json', lambda *a, **k: 'resposta inesperada')
+    claims = lucy_oidc.fetch_claims({'id_token': 'id', 'access_token': 'access'})
+    assert claims['name'] == 'Sem Picture'
+
+
+def test_provision_ignores_bad_picture_without_failing(monkeypatch):
+    monkeypatch.setattr(
+        lucy_oidc.avatars,
+        'normalize_url',
+        lambda value: (_ for _ in ()).throw(RuntimeError('avatar quebrado')),
+    )
+    username = lucy_oidc.provision({
+        'sub': 'lucy-sub-avatar-4',
+        'preferred_username': 'lucyavatar4',
+        'name': 'Avatar Quebrado',
+        'picture': 'https://chat.opentty.fun/x.png',
+    })
+    account = load_accounts()[username]
+    assert account['auth_provider'] == 'lucy'
+    assert not account.get('avatar_url')
+
+
 def test_lucy_only_blocks_internal_api_and_form(client, lucy_mode):
     body = client.get('/login').get_data(as_text=True)
     assert 'lucy-login-btn' in body
