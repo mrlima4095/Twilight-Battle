@@ -2387,6 +2387,21 @@ body::before {
             
             requestGameState();
         });
+        // Avisos leves (limite de ações por turno) aparecem como toast, sem bloquear a tela.
+        function showActionToast(message) {
+            Swal.fire({
+                toast: true,
+                position: 'top-end',
+                icon: 'info',
+                title: message,
+                showConfirmButton: false,
+                timer: 2200,
+                timerProgressBar: true,
+                background: '#1a1a2e',
+                color: '#fff'
+            });
+        }
+
         socket.on('action_error', function(data) {
             console.error('Erro na ação:', data);
             // Partida já acabou — não spamma erro de ação
@@ -2401,10 +2416,16 @@ body::before {
                 return;
             }
             
+            const message = String(data.message || '');
+            if (/já (jogou|comprou)/i.test(message)) {
+                showActionToast(message);
+                return;
+            }
+
             Swal.fire({
                 icon: 'error',
                 title: 'Erro',
-                text: data.message,
+                text: message,
                 background: '#1a1a2e',
                 color: '#fff',
                 confirmButtonColor: '#ffd700'
