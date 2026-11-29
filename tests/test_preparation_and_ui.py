@@ -113,7 +113,7 @@ def test_pwa_assets_are_served_and_injected_into_pages(app):
     sw = client.get('/sw.js')
     sw_text = sw.get_data(as_text=True)
     assert sw.status_code == 200
-    assert 'twilight-battle-v4' in sw_text
+    assert 'twilight-battle-v5' in sw_text
     assert sw.headers['Service-Worker-Allowed'] == '/'
     # Não trava a instalação se um assets for barrado pelo proxy anti-bot.
     assert 'cache.add(url).catch(() => null)' in sw_text
@@ -134,6 +134,12 @@ def test_pwa_assets_are_served_and_injected_into_pages(app):
         assert response.status_code == 200
         assert response.content_type == 'image/png'
 
+    for card_id in ('elfo', 'dragao', 'fenix', 'katana',
+                    'capacete_sentinela', 'talisma_imortalidade'):
+        response = client.get(f'/static/cards/{card_id}.svg')
+        assert response.status_code == 200
+        assert response.content_type.startswith('image/svg+xml')
+
     for path in ('/', '/rules', '/help', '/lore', '/login'):
         html = client.get(path).get_data(as_text=True)
         assert '/static/manifest.webmanifest' in html
@@ -146,11 +152,12 @@ def test_pwa_assets_are_served_and_injected_into_pages(app):
         assert '<link rel="apple-touch-icon" href="/static/icons/icon-192.png">' in html
 
 
-def test_spectator_cards_show_real_emoji_instead_of_person():
+def test_spectator_cards_show_real_art_or_emoji_instead_of_person():
     html = (ROOT / 'templates' / 'game' / 'spectate.html').read_text()
     assert '👤' not in html
     assert 'function getSpectatorCardEmoji(card)' in html
-    assert '${getSpectatorCardEmoji(card)}' in html
+    assert '<div class="slot-emoji">${art}</div>' in html
+    assert 'const emoji = getSpectatorCardEmoji(card);' in html
     assert 'card.is_disguised' not in html
     assert 'friendlyType(card.type)' in html
 
@@ -375,6 +382,44 @@ def test_descricoes_das_mecanicas_estao_atualizadas():
     assert '"id": "dice"' in ai_py
     assert "id: 'swap_drag'" in game_html
     assert "id: 'dice'" in game_html
+
+
+def test_cartas_tem_arte_svg_com_fallback_para_emoji():
+    card_ids = (
+        'elfo', 'dragao', 'fenix', 'katana',
+        'capacete_sentinela', 'talisma_imortalidade',
+    )
+    cards_dir = ROOT / 'static' / 'cards'
+    for card_id in card_ids:
+        svg = cards_dir / f'{card_id}.svg'
+        assert svg.exists(), f'falta arte: {svg}'
+        content = svg.read_text()
+        assert '<svg' in content and 'viewBox="0 0 512 512"' in content
+        assert '<linearGradient' in content or '<radialGradient' in content
+        assert '<feTurbulence' in content
+
+    game = (ROOT / 'templates' / 'game' / 'game.html').read_text()
+    spectate = (ROOT / 'templates' / 'game' / 'spectate.html').read_text()
+    sw = (ROOT / 'static' / 'sw.js').read_text()
+
+    assert 'const CARD_ART_IDS = new Set([' in game
+    assert "function getCardArtHtml(card)" in game
+    assert '<div class="slot-emoji">${art}</div>' in game
+    assert '<div class="card-emoji">${art}</div>' in game
+    assert "const SPECTATOR_CARD_ART_IDS = new Set([" in spectate
+    assert "function getSpectatorArtHtml(card)" in spectate
+    assert '<div class="slot-emoji">${art}</div>' in spectate
+    assert 'const icon = getSpectatorArtHtml(card);' in spectate
+
+    # O espectador nunca revela arte de carta ainda coberta pela névoa.
+    assert "card.name === '???' || !SPECTATOR_CARD_ART_IDS.has(id)" in spectate
+
+    assert 'src="/static/cards/${id}.svg"' in game
+    assert 'src="/static/cards/${id}.svg"' in spectate
+    for card_id in card_ids:
+        assert f"'{card_id}'" in game
+        assert f"'{card_id}'" in spectate
+        assert f"'/static/cards/{card_id}.svg'" in sw
 
 
 def test_area_dos_oponentes_e_mais_cheia():

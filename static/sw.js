@@ -1,6 +1,12 @@
 /* Twilight Battle — service worker (somente assets locais) */
-const CACHE = 'twilight-battle-v4';
+const CACHE = 'twilight-battle-v5';
 const SHELL = [
+  '/static/cards/elfo.svg',
+  '/static/cards/dragao.svg',
+  '/static/cards/fenix.svg',
+  '/static/cards/katana.svg',
+  '/static/cards/capacete_sentinela.svg',
+  '/static/cards/talisma_imortalidade.svg',
   '/static/manifest.webmanifest',
   '/static/css/avatars.css',
   '/static/js/twilight-avatars.js',

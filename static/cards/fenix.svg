@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Fênix">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="52%" r="78%">
+      <stop offset="0" stop-color="#7a2b1f"/>
+      <stop offset=".45" stop-color="#2a1024"/>
+      <stop offset="1" stop-color="#09050c"/>
+    </radialGradient>
+    <linearGradient id="flame" x1="0" y1="1" x2="0" y2="0">
+      <stop offset="0" stop-color="#ffcf55"/>
+      <stop offset=".45" stop-color="#e85b2a"/>
+      <stop offset="1" stop-color="#8e1d2a"/>
+    </linearGradient>
+    <linearGradient id="feather" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#ffd46b"/>
+      <stop offset=".55" stop-color="#d94a2b"/>
+      <stop offset="1" stop-color="#571327"/>
+    </linearGradient>
+    <filter id="glow"><feGaussianBlur stdDeviation="14"/></filter>
+    <filter id="grain">
+      <feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="3" stitchTiles="stitch"/>
+      <feColorMatrix type="saturate" values="0"/>
+    </filter>
+  </defs>
+  <rect width="512" height="512" fill="url(#bg)"/>
+  <ellipse cx="256" cy="360" rx="150" ry="60" fill="#ff8c3a" opacity=".28" filter="url(#glow)"/>
+  <g fill="url(#flame)" opacity=".95">
+    <path d="M244 150 C214 84 250 42 256 26 C268 70 300 100 276 156 Z"/>
+    <path d="M230 168 C184 118 186 72 196 46 C224 88 254 112 250 168 Z"/>
+    <path d="M282 168 C326 112 322 72 312 48 C282 92 262 120 268 170 Z"/>
+  </g>
+  <g fill="url(#feather)">
+    <path d="M232 230 Q120 152 42 178 Q130 214 196 282 Z"/>
+    <path d="M226 266 Q104 226 36 272 Q134 288 202 326 Z"/>
+    <path d="M236 302 Q124 300 70 356 Q166 346 224 356 Z"/>
+    <path d="M280 230 Q392 152 470 178 Q382 214 316 282 Z"/>
+    <path d="M286 266 Q408 226 476 272 Q378 288 310 326 Z"/>
+    <path d="M276 302 Q388 300 442 356 Q346 346 288 356 Z"/>
+  </g>
+  <g stroke="#ffe29a" stroke-opacity=".45" stroke-width="3" fill="none">
+    <path d="M228 236 Q130 186 58 190"/>
+    <path d="M222 272 Q120 258 58 282"/>
+    <path d="M284 236 Q382 186 454 190"/>
+    <path d="M290 272 Q392 258 454 282"/>
+  </g>
+  <path d="M232 214 q24-30 48 0 l18 132 q-42 34-84 0z" fill="url(#flame)"/>
+  <path d="M244 220 l12-16 12 16-12 22z" fill="#fff0b0"/>
+  <circle cx="256" cy="262" r="16" fill="#fff3c1" opacity=".85" filter="url(#glow)"/>
+  <g fill="#ffd98a" opacity=".7">
+    <circle cx="96" cy="120" r="3"/><circle cx="150" cy="86" r="2"/>
+    <circle cx="414" cy="116" r="3"/><circle cx="368" cy="74" r="2"/>
+    <circle cx="70" cy="380" r="3"/><circle cx="446" cy="392" r="3"/>
+  </g>
+  <rect width="512" height="512" filter="url(#grain)" opacity=".07"/>
+  <rect x="10" y="10" width="492" height="492" rx="30" fill="none" stroke="#f0c14b" stroke-opacity=".22" stroke-width="4"/>
+</svg>

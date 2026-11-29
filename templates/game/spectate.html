@@ -181,6 +181,13 @@ body { padding: 0; }
   cursor: pointer;
 }
 .base-slot .slot-emoji { font-size: 22px; line-height: 1; }
+/* Mesma arte do jogo; cartas ainda ocultas (fog/???) continuam só com o ícone. */
+.card-art {
+  display: block; width: 1.7rem; height: 1.7rem; object-fit: contain;
+  filter: drop-shadow(0 3px 5px rgba(0,0,0,.7));
+}
+.card-art-fallback { line-height: 1; }
+.card-art-fallback[hidden] { display: none; }
 .base-slot .slot-life { color: var(--rose); font-size: .76rem; font-weight: 700; margin-top: 4px; }
 .base-slot .card-name { font-weight: 700; color: var(--gold); font-size: .78rem; }
 .base-slot .card-stats { color: var(--muted); font-size: .7rem; }
@@ -803,8 +810,9 @@ body { padding: 0; }
                 // Mesmo ícone da partida; nome/equipamentos resumidos e detalhes no hover/clique.
                 const shortName = (card.name || '').split(/[\s\-–—]/)[0].substring(0, 8);
                 const equippedCount = Array.isArray(card.equipped_items) ? card.equipped_items.length : 0;
+                const art = getSpectatorArtHtml(card);
                 slot.innerHTML = `
-                    <div class="slot-emoji">${getSpectatorCardEmoji(card)}</div>
+                    <div class="slot-emoji">${art}</div>
                     ${shortName && !card.fog ? `<div class="card-name" title="${escapeHtml(card.name || '')}">${escapeHtml(shortName)}</div>` : ''}
                     ${card.life != null ? `<div class="slot-life">❤️ ${escapeHtml(card.life)}</div>` : ''}
                     ${equippedCount ? `<div class="equipped-items">⚔️ ${equippedCount}</div>` : ''}
@@ -873,6 +881,20 @@ body { padding: 0; }
             if (card.type === 'ritual') return '📿';
             if (card.type === 'oracle') return '👁️';
             return '🃏';
+        }
+
+        const SPECTATOR_CARD_ART_IDS = new Set([
+            'elfo', 'dragao', 'fenix', 'katana', 'capacete_sentinela', 'talisma_imortalidade'
+        ]);
+        function getSpectatorArtHtml(card) {
+            const emoji = getSpectatorCardEmoji(card);
+            const id = ((card && card.id) || '').toLowerCase();
+            if (!card || card.fog || card.name === '???' || !SPECTATOR_CARD_ART_IDS.has(id)) {
+                return `<span class="card-art-fallback">${emoji}</span>`;
+            }
+            return `<img class="card-art" src="/static/cards/${id}.svg" alt="" loading="lazy" `
+                 + `onerror="this.style.display='none';this.nextElementSibling.hidden=false">`
+                 + `<span class="card-art-fallback" hidden>${emoji}</span>`;
         }
         
         function showDeckInfo() {
@@ -997,7 +1019,7 @@ body { padding: 0; }
         }
         
         function createGraveyardCardHTML(card) {
-            const icon = getSpectatorCardEmoji(card);
+            const icon = getSpectatorArtHtml(card);
             
             return `
                 <div style="padding: 15px; margin: 10px 0; background: rgba(255, 215, 0, 0.1); border: 2px solid #ffd700; border-radius: 10px;">

@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Katana">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="42%" r="76%">
+      <stop offset="0" stop-color="#2c2450"/>
+      <stop offset=".5" stop-color="#16102b"/>
+      <stop offset="1" stop-color="#07050d"/>
+    </radialGradient>
+    <linearGradient id="steel" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#6d7892"/>
+      <stop offset=".35" stop-color="#eef4ff"/>
+      <stop offset=".6" stop-color="#9fb0c8"/>
+      <stop offset="1" stop-color="#39415a"/>
+    </linearGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#ffe6a1"/>
+      <stop offset="1" stop-color="#9a6c1a"/>
+    </linearGradient>
+    <filter id="glow"><feGaussianBlur stdDeviation="12"/></filter>
+    <filter id="grain">
+      <feTurbulence type="fractalNoise" baseFrequency=".86" numOctaves="3" stitchTiles="stitch"/>
+      <feColorMatrix type="saturate" values="0"/>
+    </filter>
+  </defs>
+  <rect width="512" height="512" fill="url(#bg)"/>
+  <circle cx="256" cy="256" r="150" fill="#9b7bff" opacity=".12" filter="url(#glow)"/>
+  <g fill="#ffd27a" opacity=".65">
+    <circle cx="98" cy="110" r="3"/><circle cx="132" cy="72" r="2"/>
+    <circle cx="408" cy="138" r="4"/><circle cx="446" cy="196" r="2"/>
+    <circle cx="78" cy="352" r="3"/><circle cx="430" cy="396" r="3"/>
+  </g>
+  <g transform="rotate(-28 256 256)">
+    <path d="M246 66 L266 66 L276 330 L256 356 L236 330 Z" fill="#ffd98a" opacity=".35" filter="url(#glow)"/>
+    <path d="M246 66 L266 66 L276 330 L256 356 L236 330 Z" fill="url(#steel)"/>
+    <path d="M251 74 L259 336" stroke="#ffffff" stroke-opacity=".85" stroke-width="3"/>
+    <path d="M268 84 L276 326" stroke="#4a5670" stroke-opacity=".7" stroke-width="2"/>
+    <ellipse cx="256" cy="366" rx="56" ry="13" fill="url(#gold)"/>
+    <ellipse cx="256" cy="366" rx="30" ry="7" fill="#3a2a16" opacity=".6"/>
+    <rect x="242" y="374" width="28" height="100" rx="10" fill="#1b1620" stroke="#8d6a2d" stroke-width="3"/>
+    <g stroke="#c8a04a" stroke-width="4" opacity=".85">
+      <path d="M243 390 l26 14 M243 414 l26 14 M243 438 l26 14 M243 462 l20 10"/>
+    </g>
+    <circle cx="256" cy="482" r="13" fill="url(#gold)"/>
+  </g>
+  <rect width="512" height="512" filter="url(#grain)" opacity=".07"/>
+  <rect x="10" y="10" width="492" height="492" rx="30" fill="none" stroke="#f0c14b" stroke-opacity=".22" stroke-width="4"/>
+</svg>

@@ -574,6 +574,15 @@ body::before {
 .card.weapon, .card.armor, .card.equipment { border-top: 3px solid #f0c14b; }
 .card.rune, .card.talisman { border-top: 3px solid #3ddc97; }
 .card .card-emoji { font-size: 1.6rem; line-height: 1; }
+/* Arte vetorial das cartas: mantém o container .emoji mas mostra SVG no lugar do glifo. */
+.card-art {
+  display: block; width: 1.9rem; height: 1.9rem; object-fit: contain;
+  filter: drop-shadow(0 3px 4px rgba(0,0,0,.7));
+}
+.base-slot .card-art { width: 1.75rem; height: 1.75rem; }
+.card .card-art { width: 2.25rem; height: 2.25rem; }
+.card-art-fallback { line-height: 1; }
+.card-art-fallback[hidden] { display: none; }
 .card .card-name {
   font-weight: 700; font-size: .74rem; color: var(--text); line-height: 1.2;
   max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
@@ -3449,7 +3458,7 @@ body::before {
                     lifePercent = (card.life / card.original_life) * 100;
                 }
                 
-                const emoji = getCardEmoji(card);
+                const art = getCardArtHtml(card);
                 const shortName = (card.name || '').split(/[\s\-–—]/)[0].substring(0, 8);
                 const stats = [
                     card.life != null ? `❤️${card.life}` : '',
@@ -3477,7 +3486,7 @@ body::before {
 
                 // Tooltip só com nome + stats (sem descrição, não estoura o slot)
                 slot.innerHTML = `
-                    <div class="slot-emoji">${emoji}</div>
+                    <div class="slot-emoji">${art}</div>
                     <div class="slot-name" title="${escapeHtml(card.name || '')}">${escapeHtml(shortName)}</div>
                     ${stats ? `<div class="slot-stats">${stats}</div>` : ''}
                     ${equippedItems}
@@ -3527,7 +3536,7 @@ body::before {
             div.className = `card ${card.type} ${selectedCard === card ? 'selected' : ''}`;
             div.dataset.instanceId = card.instance_id || '';
             div.title = 'Clique para jogar/equipar · botão direito: menu';
-            const emoji = getCardEmoji(card);
+            const art = getCardArtHtml(card);
             const shortName = (card.name || '').substring(0, 12);
             const stats = [
                 card.life != null ? `❤️${card.life}` : '',
@@ -3536,7 +3545,7 @@ body::before {
             ].filter(Boolean).join(' ');
             
             div.innerHTML = `
-                <div class="card-emoji">${emoji}</div>
+                <div class="card-emoji">${art}</div>
                 <div class="card-name" title="${escapeHtml(card.name || '')}">${escapeHtml(shortName)}</div>
                 <div class="card-type">${escapeHtml(friendlyType(card.type))}</div>
                 ${stats ? `<div class="card-stats">${stats}</div>` : ''}
@@ -3852,6 +3861,21 @@ body::before {
             if (card.type === 'oracle') return '👁️';
             if (card.type === 'creature') return '👤';
             return '🃏';
+        }
+
+        // Amostra de arte vetorial: cartas fora desta lista continuam com o emoji.
+        const CARD_ART_IDS = new Set([
+            'elfo', 'dragao', 'fenix', 'katana', 'capacete_sentinela', 'talisma_imortalidade'
+        ]);
+        function getCardArtHtml(card) {
+            const emoji = getCardEmoji(card);
+            const id = ((card && card.id) || '').toLowerCase();
+            if (!card || card.fog || card.name === '???' || !CARD_ART_IDS.has(id)) {
+                return `<span class="card-art-fallback">${emoji}</span>`;
+            }
+            return `<img class="card-art" src="/static/cards/${id}.svg" alt="" loading="lazy" `
+                 + `onerror="this.style.display='none';this.nextElementSibling.hidden=false">`
+                 + `<span class="card-art-fallback" hidden>${emoji}</span>`;
         }
 
         function getTypeIcon(type) {
