@@ -278,6 +278,30 @@ def test_game_header_is_compact():
     assert 'margin-left: auto; padding: 5px 10px;' in spectate
 
 
+def test_game_header_tem_altura_fixa_mesmo_com_muitos_oponentes():
+    for name in ('game', 'spectate'):
+        html = (ROOT / 'templates' / 'game' / f'{name}.html').read_text()
+        assert '--header-h: 48px;' in html
+        assert (
+            'height: var(--header-h); min-height: var(--header-h); '
+            'max-height: var(--header-h);'
+        ) in html
+        assert 'flex-wrap: nowrap; gap: 6px; flex-shrink: 0;' in html
+        assert '.game-header > * { flex-shrink: 0; min-width: 0; }' in html
+        assert 'white-space: nowrap; flex-shrink: 0;' in html
+        assert 'min-height: 22px; flex-shrink: 0;' in html
+
+
+def test_esc_fecha_modal_e_finaliza_turno_sem_nada_aberto():
+    html = (ROOT / 'templates' / 'game' / 'game.html').read_text()
+    assert "if (evt.key !== 'Escape') return;" in html
+    assert "cardMenu.style.display === 'block'" in html
+    assert "document.querySelector('.swal2-modal')" in html
+    assert 'Swal.close();' in html
+    assert 'active.blur();' in html
+    assert 'endTurnBtn.click();' in html
+
+
 def test_mobile_layout_reserves_space_and_compacts_cards():
     for name in ('game', 'spectate'):
         html = (ROOT / 'templates' / 'game' / f'{name}.html').read_text()

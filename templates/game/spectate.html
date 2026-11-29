@@ -39,6 +39,8 @@
   --font-display: "Cinzel", "Times New Roman", serif;
   --glow-gold: 0 0 30px rgba(240, 193, 75, .25);
   --glow-cyan: 0 0 24px rgba(94, 231, 255, .2);
+  /* Altura fixa do HUD: não encolhe quando entram muitos jogadores. */
+  --header-h: 48px;
 }
 * { margin: 0; padding: 0; box-sizing: border-box; }
 html, body { min-height: 100%; }
@@ -82,11 +84,14 @@ body { padding: 0; }
   padding: 14px 14px 40px; min-height: 100vh;
 }
 .game-header {
-  display: flex; align-items: center; flex-wrap: wrap; gap: 6px;
+  display: flex; align-items: center; align-content: center; justify-content: space-between;
+  flex-wrap: nowrap; gap: 6px; flex-shrink: 0;
+  height: var(--header-h); min-height: var(--header-h); max-height: var(--header-h);
   padding: 6px 10px; margin-bottom: 8px;
   background: var(--panel); backdrop-filter: blur(16px);
   border: 1px solid var(--border); border-radius: 12px; box-shadow: var(--shadow);
 }
+.game-header > * { flex-shrink: 0; min-width: 0; }
 .game-title {
   font-family: var(--font-display); font-size: 1rem; font-weight: 700;
   background: linear-gradient(120deg, #fff6d0, var(--gold));
@@ -100,10 +105,11 @@ body { padding: 0; }
   border: 1px solid rgba(94,231,255,.35);
   -webkit-text-fill-color: var(--cyan);
 }
-.game-info { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; flex: 1; }
+.game-info { display: flex; flex-wrap: nowrap; gap: 8px; align-items: center; flex: 1; overflow: hidden; }
 .time-indicator, .turn-indicator {
   padding: 4px 8px; border-radius: 999px; font-size: .74rem; font-weight: 600;
   border: 1px solid rgba(255,255,255,.08); background: rgba(0,0,0,.3); color: var(--muted);
+  white-space: nowrap; flex-shrink: 0;
 }
 .time-indicator.time-day {
   background: rgba(255,196,80,.12); color: #ffd27a; border-color: rgba(255,196,80,.3);
@@ -143,9 +149,12 @@ body { padding: 0; }
 }
 .opponent-header {
   display: flex; justify-content: space-between; align-items: center;
-  margin-bottom: 10px; gap: 8px; flex-wrap: wrap;
+  margin-bottom: 10px; gap: 8px; flex-wrap: wrap; min-height: 22px; flex-shrink: 0;
 }
-.opponent-name { font-weight: 700; }
+.opponent-name {
+  font-weight: 700; min-width: 0; white-space: nowrap;
+  overflow: hidden; text-overflow: ellipsis;
+}
 .opponent-life { color: var(--rose); font-weight: 700; font-size: .9rem; }
 .opponent-stats { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
 .stat-badge {
@@ -288,10 +297,11 @@ body { padding: 0; }
 }
 
 @media (max-width: 900px) {
-  .game-header { align-items: flex-start; }
+  .game-container { --header-h: 76px; }
+  .game-header { align-items: center; }
   .game-title { flex-basis: 100%; }
-  .game-info { flex-basis: 100%; }
-  .exit-btn { margin-left: auto; }
+  .game-info { flex-basis: auto; flex: 1 1 auto; }
+  .exit-btn { margin-left: auto; flex-shrink: 0; }
 }
 @media (max-width: 640px) {
   /* Reserva espaço para o chat e compacta os cards sem cortar informações. */

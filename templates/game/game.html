@@ -39,6 +39,8 @@
   --glow-gold: 0 0 30px rgba(240, 193, 75, .25);
   --glow-cyan: 0 0 24px rgba(94, 231, 255, .2);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
+  /* Altura fixa do HUD: não encolhe quando entram muitos oponentes. */
+  --header-h: 48px;
 }
 
 * { margin: 0; padding: 0; box-sizing: border-box; }
@@ -73,12 +75,15 @@ body::before {
 
 /* ── Header HUD ── */
 .game-header {
-  display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px;
+  display: flex; align-items: center; align-content: center; justify-content: space-between;
+  flex-wrap: nowrap; gap: 6px; flex-shrink: 0;
+  height: var(--header-h); min-height: var(--header-h); max-height: var(--header-h);
   padding: 6px 10px; margin-bottom: 8px;
   background: var(--panel); backdrop-filter: blur(16px);
   border: 1px solid var(--border); border-radius: 12px;
   box-shadow: var(--shadow);
 }
+.game-header > * { flex-shrink: 0; min-width: 0; }
 .game-title {
   font-family: var(--font-display); font-size: 1rem; font-weight: 700;
   background: linear-gradient(120deg, #fff6d0, var(--gold));
@@ -95,12 +100,13 @@ body::before {
 }
 .game-title a:hover { color: var(--gold) !important; border-color: var(--border); }
 .game-info {
-  display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: flex-end;
-  flex: 2 1 360px;
+  display: flex; flex-wrap: nowrap; gap: 8px; align-items: center; justify-content: flex-end;
+  flex: 2 1 360px; overflow: hidden;
 }
 .time-indicator, .turn-indicator, .session-indicator {
   padding: 4px 8px; border-radius: 999px; font-size: .74rem; font-weight: 600;
   border: 1px solid rgba(255,255,255,.08); background: rgba(0,0,0,.3);
+  white-space: nowrap; flex-shrink: 0;
 }
 .time-indicator.time-day {
   background: rgba(255, 196, 80, .12); color: #ffd27a; border-color: rgba(255,196,80,.3);
@@ -272,9 +278,12 @@ body::before {
 .opponent-card:hover { border-color: rgba(255,94,200,.3); }
 .opponent-header {
   display: flex; justify-content: space-between; align-items: center;
-  margin-bottom: 6px; gap: 8px;
+  margin-bottom: 6px; gap: 8px; min-height: 22px; flex-shrink: 0;
 }
-.opponent-name { font-weight: 700; color: var(--text); font-size: .9rem; }
+.opponent-name {
+  font-weight: 700; color: var(--text); font-size: .9rem;
+  min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
 .opponent-life { color: var(--rose); font-weight: 700; font-size: .85rem; white-space: nowrap; }
 .opponent-stats { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 6px; }
 .stat-badge {
@@ -908,10 +917,10 @@ body::before {
 }
 @media (max-width: 900px) {
   .waiting-room-columns { grid-template-columns: 1fr; }
-  .game-container { padding-left: 10px; padding-right: 10px; }
-  .game-header { align-items: flex-start; }
+  .game-container { padding-left: 10px; padding-right: 10px; --header-h: 76px; }
+  .game-header { align-items: center; }
   .game-title { flex-basis: 100%; }
-  .game-info { justify-content: flex-start; flex-basis: 100%; }
+  .game-info { justify-content: flex-start; flex-basis: auto; flex: 1 1 auto; }
   .header-actions { margin-left: auto; }
   .opponents-area { grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 8px; }
 }
@@ -3432,7 +3441,36 @@ body::before {
             }
         });
         document.addEventListener('keydown', (evt) => {
-            if (evt.key === 'Escape') hideCardActionMenu();
+            if (evt.key !== 'Escape') return;
+
+            // Menu de ações da carta primeiro.
+            const cardMenu = getCardActionMenu();
+            if (cardMenu && cardMenu.style.display === 'block') {
+                hideCardActionMenu();
+                return;
+            }
+
+            // Modal aberto: ESC apenas fecha (mesmo quando o Swal bloqueia a tecla).
+            if (
+                typeof Swal !== 'undefined' && Swal.isVisible && Swal.isVisible()
+                && document.querySelector('.swal2-modal')
+            ) {
+                Swal.close();
+                return;
+            }
+
+            // Campo de texto (chat): só tira o foco, não encerra o turno.
+            const active = document.activeElement;
+            if (active && (active.isContentEditable || ['INPUT', 'TEXTAREA'].includes(active.tagName))) {
+                active.blur();
+                return;
+            }
+
+            // Nada aberto: ESC finaliza o turno, igual ao botão.
+            const endTurnBtn = document.getElementById('end-turn-btn');
+            if (endTurnBtn && endTurnBtn.offsetParent !== null && !endTurnBtn.disabled) {
+                endTurnBtn.click();
+            }
         });
         window.addEventListener('scroll', (evt) => {
             const menu = getCardActionMenu();
