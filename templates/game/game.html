@@ -2401,25 +2401,33 @@ body::before {
             }
             else if (data.action === 'attack' && data.result) {
                 const r = data.result;
-                // Dados de combate aparecem para TODA a sala.
-                if (r.dice && r.dice.mode === 'dice') showDiceModal(r.dice);
                 const targetId = r.visual_target || r.target || r.original_target;
                 const targetName = r.visual_target_name || r.target_name;
                 const iAmTarget = currentUsername === targetId || currentUsername === targetName;
 
-                // Modal só para quem levou o ataque. Atacante e demais jogadores
-                // continuam recebendo só a mensagem no chat da sala.
-                if (iAmTarget) {
-                    showAttackResult(r);
-                }
+                const finishAttackVisuals = function() {
+                    // Modal só para quem levou o ataque. Atacante e demais jogadores
+                    // continuam recebendo só a mensagem no chat da sala.
+                    if (iAmTarget) {
+                        showAttackResult(r);
+                    }
 
-                // O número vermelho aparece para TODOS sobre a carta do alvo,
-                // mesmo sob névoa — assim todo mundo vê quem perdeu vida.
-                createDamageAnimation(
-                    r.visual_damage != null ? r.visual_damage : r.damage_to_player,
-                    targetId,
-                    targetName
-                );
+                    // O número vermelho aparece para TODOS sobre a carta do alvo,
+                    // mesmo sob névoa — assim todo mundo vê quem perdeu vida.
+                    createDamageAnimation(
+                        r.visual_damage != null ? r.visual_damage : r.damage_to_player,
+                        targetId,
+                        targetName
+                    );
+                };
+
+                // Dados de combate aparecem para TODA a sala e devem terminar
+                // de cair antes do resultado/dano, senão o modal é substituído.
+                if (r.dice && r.dice.mode === 'dice') {
+                    showDiceModal(r.dice).then(finishAttackVisuals);
+                } else {
+                    finishAttackVisuals();
+                }
             }
 
             if (gameState && gameState.current_turn === currentUsername && !gameState.current_player_dead && gameState.started && !isTimerRunning) {
@@ -2506,7 +2514,7 @@ body::before {
         }
 
         function showDiceModal(dice) {
-            if (!dice || dice.mode !== 'dice') return;
+            if (!dice || dice.mode !== 'dice') return Promise.resolve();
             const attacker = dice.attacker_name || 'Alguém';
             const target = dice.target_name || 'um oponente';
             const facesHtml = (list) => (list || []).map((d) => `
@@ -2527,7 +2535,7 @@ body::before {
                         ? `<div class="dice-stage">${facesHtml(dice.defense)}</div>`
                         : ''));
 
-            Swal.fire({
+            return Swal.fire({
                 title: `🎲 ${escapeHtml(attacker)} → ${escapeHtml(target)}`,
                 html: `
                     <div style="color:#fff;text-align:center;">

@@ -1093,7 +1093,7 @@ body { padding: 0; }
         }
 
         function showDiceModal(dice) {
-            if (!dice || dice.mode !== 'dice') return;
+            if (!dice || dice.mode !== 'dice') return Promise.resolve();
             const attacker = dice.attacker_name || 'Alguém';
             const target = dice.target_name || 'um oponente';
             const facesHtml = (list) => (list || []).map((d) => `
@@ -1114,7 +1114,7 @@ body { padding: 0; }
                         ? `<div class="dice-stage">${facesHtml(dice.defense)}</div>`
                         : ''));
 
-            Swal.fire({
+            return Swal.fire({
                 title: `🎲 ${escapeHtml(attacker)} → ${escapeHtml(target)}`,
                 html: `
                     <div style="color:#fff;text-align:center;">
