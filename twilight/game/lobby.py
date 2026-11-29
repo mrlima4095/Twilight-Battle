@@ -56,6 +56,15 @@ def lobby_payload(game, message: str | None = None) -> dict:
         'bots_count': sum(1 for p in game.players if is_bot(game, p)),
         'bot_difficulty': normalize_bot_difficulty(getattr(game, 'bot_difficulty', 'normal')),
         'creator': game.creator,
+        'creator_spectator': bool(getattr(game, 'creator_spectator', False)),
+        'spectators': [
+            {
+                'username': uname,
+                'name': (data or {}).get('name') or uname,
+            }
+            for uname, data in (game.player_data or {}).items()
+            if data and data.get('spectator')
+        ],
         'started': bool(game.started),
         'finished': bool(getattr(game, 'finished', False)),
         'tutorial': bool(getattr(game, 'tutorial', False)),

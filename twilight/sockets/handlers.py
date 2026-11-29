@@ -85,6 +85,16 @@ def handle_join_game(data):
         emit('error', {'message': 'Jogo já começou. Use espectador se quiser assistir.'})
         return
 
+    # Dono da sala escolheu assistir: cria o estado de espectador antes do
+    # reconnect, sem ocupar vaga nem entrar na ordem de turnos.
+    if (
+        username == game.creator
+        and getattr(game, 'creator_spectator', False)
+        and username not in game.player_data
+        and not game.started
+    ):
+        game.set_creator_spectator(True)
+
     # Caso 1: jogador já existe (reconexão) — também no lobby pós-rematch
     if username in game.player_data:
         result = game.reconnect_player(request.sid, username)
@@ -102,6 +112,7 @@ def handle_join_game(data):
                 'finished': bool(getattr(game, 'finished', False)),
                 'winner': getattr(game, 'winner', None),
                 'winner_name': None,
+                'creator_spectator': bool(getattr(game, 'creator_spectator', False)),
             })
             emit('reconnect_success', payload)
             # avisa lista de jogadores no lobby
@@ -183,7 +194,28 @@ def handle_leave_game(data):
         clear_user_game(username, game_id)
         emit('error', {'message': 'Jogador não encontrado'})
         return
-    
+
+    # Criador-espectador não está em game.players: remove_player() não o vê.
+    if (
+        username == game.creator
+        and username not in game.players
+        and (game.player_data.get(username) or {}).get('spectator')
+    ):
+        game.remove_spectator(username)
+        broadcast_system_message(game_id, f'{username} saiu da sala')
+        clear_user_game(username, game_id)
+        close_game(
+            game_id,
+            message=f'O criador da sala saiu. A sala {game_id} foi fechada.',
+            notify=True,
+        )
+        emit('force_redirect', {
+            'url': '/',
+            'message': 'A sala foi fechada porque o criador saiu.'
+        }, room=game_id)
+        leave_room(game_id)
+        return
+
     # Remover jogador
     success, was_creator, winner = game.remove_player(username)
     broadcast_system_message(game_id, f'{username} saiu da sala')

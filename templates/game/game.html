@@ -192,6 +192,11 @@ body::before {
   background: rgba(0,0,0,.35); color: var(--text); border: 1px solid rgba(255,255,255,.12);
   border-radius: 9px; padding: 8px 10px; font-family: inherit; font-size: .9rem;
 }
+.creator-spectator-label {
+  display: flex; align-items: center; gap: 6px; cursor: pointer;
+  color: var(--muted); font-size: .82rem; text-align: left;
+}
+.creator-spectator-label input { width: 16px; height: 16px; accent-color: #ffd700; }
 .bot-btn {
   min-height: 44px; padding: 9px 14px; border-radius: 10px; border: 1px solid rgba(240,193,75,.45);
   background: rgba(240,193,75,.10); color: var(--gold); font-family: inherit;
@@ -1006,6 +1011,12 @@ body::before {
         <button class="bot-btn" id="set-bot-difficulty-btn" type="button">Aplicar aos bots</button>
         <button class="bot-btn danger" id="remove-bots-btn" type="button">Remover bots</button>
       </div>
+      <div class="host-bot-row">
+        <label class="creator-spectator-label" for="creator-spectator-toggle">
+          <input type="checkbox" id="creator-spectator-toggle">
+          👁️ Assistir sem jogar (fico como espectador)
+        </label>
+      </div>
       <div id="bot-action-status"></div>
     </div>
     <p>Mínimo de 2 jogadores para começar</p>
@@ -1140,6 +1151,8 @@ body::before {
         let isTimerRunning = false;
         let gameStarted = false;
         let isMyTurnFlag = false;
+        // dono da sala escolheu assistir: ele nunca entra na ordem de turnos
+        let viewerIsSpectator = false;
         // evita loop de Swal "Reconectado" / "X VENCEU" após o fim
         let gameOverHandled = false;
         let gameFinished = false;
@@ -1197,12 +1210,29 @@ body::before {
             const countInput = document.getElementById('bot-count-input');
             const select = document.getElementById('bot-difficulty-select');
             const info = document.getElementById('bot-slots-info');
-            const players = data.players_count ?? (Array.isArray(data.players) ? data.players.length : 0);
+            const toggle = document.getElementById('creator-spectator-toggle');
+            const playersList = Array.isArray(data.players) ? data.players : [];
+            const players = data.players_count ?? playersList.length;
             const max = data.max_players || 6;
-            const slots = Math.max(0, max - players);
+            const creatorSpectator = !!data.creator_spectator;
+            // Se o dono vai jogar, a última vaga fica reservada para ele (igual ao servidor).
+            const creatorPresent = playersList.some(
+                p => (p.username || p.name) === (data.creator || currentUsername)
+            );
+            const reserved = (!creatorSpectator && data.creator && !creatorPresent) ? 1 : 0;
+            const slots = Math.max(0, max - players - reserved);
 
+            const hasSpectatorFlag = typeof data.creator_spectator === 'boolean';
+            if (hasSpectatorFlag && typeof data.creator === 'string') {
+                viewerIsSpectator = data.creator === currentUsername && creatorSpectator;
+            }
+            if (toggle && hasSpectatorFlag) toggle.checked = creatorSpectator;
             if (panel) panel.style.display = data.is_creator && !data.started ? 'block' : 'none';
-            if (info) info.textContent = `${players}/${max} jogadores · ${slots} vaga(s) livre(s)`;
+            if (info) {
+                const spectators = Array.isArray(data.spectators) ? data.spectators.length : 0;
+                info.textContent = `${players}/${max} jogadores · ${slots} vaga(s) livre(s)`
+                    + (spectators ? ` · ${spectators} espectador(es)` : '');
+            }
             if (countInput) {
                 countInput.max = String(Math.max(1, slots));
                 const current = Math.min(parseInt(countInput.value, 10) || 1, Math.max(1, slots));
@@ -1330,7 +1360,11 @@ body::before {
         socket.on('game_started', function(data) {
             console.log('Jogo começou!');
             document.getElementById('waiting-room').style.display = 'none';
-            document.getElementById('player-area').style.display = 'block';
+            if (viewerIsSpectator) {
+                showCreatorSpectatorView();
+            } else {
+                document.getElementById('player-area').style.display = 'block';
+            }
             gameStarted = true;
             gameFinished = false;
             gameOverHandled = false;
@@ -1344,8 +1378,10 @@ body::before {
             
             Swal.fire({
                 icon: 'success',
-                title: 'Jogo iniciado!',
-                text: 'Que comece a batalha!',
+                title: viewerIsSpectator ? 'Você está assistindo!' : 'Jogo iniciado!',
+                text: viewerIsSpectator
+                    ? 'Você vai acompanhar a partida como espectador.'
+                    : 'Que comece a batalha!',
                 background: '#1a1a2e',
                 color: '#fff',
                 confirmButtonColor: '#ffd700',
@@ -1400,6 +1436,9 @@ body::before {
 
             saveSession();
             showSessionIndicator();
+            if (typeof data.spectator === 'boolean') {
+                viewerIsSpectator = data.spectator;
+            }
             
             // Se o jogo ainda NÃO começou, mostrar waiting room
             if (!data.game_started) {
@@ -2320,6 +2359,39 @@ body::before {
             });
         }
 
+        function ensureSpectatorMessage() {
+            let spectatorMsg = document.getElementById('spectator-message');
+            if (!spectatorMsg) {
+                spectatorMsg = document.createElement('div');
+                spectatorMsg.id = 'spectator-message';
+                spectatorMsg.className = 'waiting-room';
+                document.querySelector('.game-container').insertBefore(
+                    spectatorMsg, document.getElementById('opponents-area')
+                );
+            }
+            return spectatorMsg;
+        }
+
+        // Dono da sala optou por assistir: esconde o tabuleiro e mostra o aviso.
+        function showCreatorSpectatorView() {
+            const playerArea = document.getElementById('player-area');
+            if (playerArea) playerArea.style.display = 'none';
+            const spectatorMsg = ensureSpectatorMessage();
+            if (spectatorMsg.dataset.view !== 'creator') {
+                spectatorMsg.dataset.view = 'creator';
+                spectatorMsg.innerHTML = `
+                    <h2 style="color: #ffd700;">👁️ Você está assistindo</h2>
+                    <p style="font-size: 18px; margin: 20px 0;">Você escolheu acompanhar esta partida como espectador.</p>
+                    <p>Suas cartas não foram distribuídas e você não entra na ordem de turnos.</p>
+                    <p style="margin-top: 30px; color: #888;">Acompanhe a batalha e o chat da sala.</p>
+                    <button class="start-btn" onclick="window.location.href='/'">🏠 Voltar ao início</button>
+                `;
+            }
+            spectatorMsg.style.display = 'block';
+            if (timerInterval) { clearInterval(timerInterval); timerInterval = null; }
+            isTimerRunning = false;
+        }
+
         function updateGameUI() {
             if (!gameState) return;
             
@@ -2366,15 +2438,16 @@ body::before {
                 updateOpponentsArea();
             }
             
+            // Espectador por escolha do dono da sala: nunca recebe mão/turno.
+            if (gameState.is_spectator && gameState.started) {
+                showCreatorSpectatorView();
             // Verificar se o jogador atual está morto
-            if (gameState.players[currentUsername] && gameState.players[currentUsername].dead) {
+            } else if (gameState.players[currentUsername] && gameState.players[currentUsername].dead) {
                 document.getElementById('player-area').style.display = 'none';
                 
-                let spectatorMsg = document.getElementById('spectator-message');
-                if (!spectatorMsg) {
-                    spectatorMsg = document.createElement('div');
-                    spectatorMsg.id = 'spectator-message';
-                    spectatorMsg.className = 'waiting-room';
+                let spectatorMsg = ensureSpectatorMessage();
+                if (spectatorMsg.dataset.view !== 'dead') {
+                    spectatorMsg.dataset.view = 'dead';
                     spectatorMsg.innerHTML = `
                         <h2 style="color: #ff4444;">💀 VOCÊ MORREU</h2>
                         <p style="color: #ffd700; font-size: 18px; margin: 20px 0;">Agora você é um espectador</p>
@@ -2384,7 +2457,6 @@ body::before {
                         <p style="margin-top: 30px; color: #888;">Você pode acompanhar o resto da partida</p>
                         <button class="start-btn" onclick="window.location.href='/'">🏠 Voltar ao início</button>
                     `;
-                    document.querySelector('.game-container').insertBefore(spectatorMsg, document.getElementById('opponents-area'));
                 }
                 spectatorMsg.style.display = 'block';
             } else if (gameState.players[currentUsername] && gameStarted) {
@@ -5121,6 +5193,39 @@ body::before {
         document.getElementById('remove-bots-btn').addEventListener('click', function() {
             postBotAction({ action: 'remove' }, 'Removendo bots...');
         });
+        // | (Dono assistir sem jogar)
+        const creatorSpectatorToggle = document.getElementById('creator-spectator-toggle');
+        if (creatorSpectatorToggle) {
+            creatorSpectatorToggle.addEventListener('change', function() {
+                const status = document.getElementById('bot-action-status');
+                const spectating = this.checked;
+                if (status) {
+                    status.textContent = spectating
+                        ? 'Você vai assistir à partida sem jogar...'
+                        : 'Você vai voltar para a lista de jogadores...';
+                }
+                fetch(`/api/games/${gameId}/creator-spectator`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ spectator: spectating })
+                })
+                .then(response => response.json().catch(() => ({})).then(data => ({ status: response.status, data })))
+                .then(({ status: code, data }) => {
+                    if (status) {
+                        status.textContent = data.message || (code >= 400
+                            ? 'Não foi possível alterar o modo.'
+                            : 'Pronto!');
+                    }
+                    applyLobbyPayload(data);
+                    checkIfCanStart();
+                })
+                .catch(() => {
+                    if (status) status.textContent = 'Erro ao conectar ao servidor.';
+                    creatorSpectatorToggle.checked = !spectating;
+                    checkIfCanStart();
+                });
+            });
+        }
         document.getElementById('leave-game-btn').addEventListener('click', function() {
             Swal.fire({
                 title: 'Sair do jogo?',

@@ -29,6 +29,15 @@ from twilight.state import games
 bp = Blueprint('games', __name__)
 
 
+def _as_bool(value, default=False):
+    """Interpreta flags vindas do formulário/JSON sem aceitar lixo como True."""
+    if isinstance(value, bool):
+        return value
+    if value is None:
+        return default
+    return str(value).strip().lower() in ('1', 'true', 'yes', 'on')
+
+
 @bp.route('/api/games')
 def get_games():
     games_list = []
@@ -67,6 +76,7 @@ def create_game():
         'max_players': max(2, min(int(data.get('max_players', 6)), 12)),
         'private': data.get('private', False),
         'allow_spectators': data.get('allow_spectators', True),
+        'creator_spectator': _as_bool(data.get('creator_spectator'), False),
         'chat_enabled': data.get('chat_enabled', True),
         'bot_difficulty': normalize_bot_difficulty(data.get('bot_difficulty')),
         'modifiers': data.get('modifiers', [])
@@ -158,7 +168,11 @@ def start_game(game_id):
 
     if game.started:
         return jsonify({'success': False, 'message': 'O jogo já está em andamento'}), 400
-    
+
+    # Garante que o criador espectador não apareça na lista de turnos.
+    if getattr(game, 'creator_spectator', False):
+        game.set_creator_spectator(True)
+
     if len(game.players) >= 2:  # Mínimo 2 jogadores
         game.started = True
         game.finished = False
@@ -231,8 +245,12 @@ def manage_bots(game_id):
             if count < 1:
                 return jsonify({'success': False, 'message': 'Escolha ao menos 1 bot'}), 400
         # Nunca ocupar a última vaga: o dono precisa conseguir entrar na sala.
+        # Se ele escolheu assistir, a vaga dele pode virar bot normalmente.
         added = fill_bots(
-            game, count=count, difficulty=difficulty, reserve_creator_slot=True
+            game,
+            count=count,
+            difficulty=difficulty,
+            reserve_creator_slot=not getattr(game, 'creator_spectator', False),
         )
         if not added:
             return jsonify({
@@ -281,6 +299,29 @@ def manage_bots(game_id):
         'removed': removed,
         **payload,
     })
+
+
+@bp.route('/api/games/<game_id>/creator-spectator', methods=['POST'])
+def set_creator_spectator(game_id):
+    """O dono da sala escolhe assistir à partida em vez de jogar."""
+    game, error = _host_game(game_id)
+    if error:
+        return error
+
+    data = request.json or {}
+    raw = data.get('spectator', data.get('creator_spectator', data.get('enabled')))
+    enabled = _as_bool(raw, not getattr(game, 'creator_spectator', False))
+    ok, message = game.set_creator_spectator(enabled)
+    if not ok:
+        return jsonify({
+            'success': False,
+            'message': message,
+            **lobby_payload(game),
+        }), 400
+
+    broadcast_system_message(game_id, f'👁️ {message}')
+    payload = emit_lobby_update(game, message)
+    return jsonify({'success': True, 'message': message, **payload})
 
 
 @bp.route('/api/check-start-permission/<game_id>')

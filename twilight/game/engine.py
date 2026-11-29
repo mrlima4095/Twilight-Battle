@@ -16,6 +16,8 @@ class Game:
         self.config = config or {}
         self.max_players = self.config.get('max_players', 6)  # Padrão 6
         self.allow_spectators = self.config.get('allow_spectators', True)
+        # Dono da sala pode assistir sem ocupar uma base na partida.
+        self.creator_spectator = bool(self.config.get('creator_spectator', False))
         self.private = self.config.get('private', False)
         self.modifiers = self.config.get('modifiers', [])  # Lista de modificadores ativos
         self.chat_enabled = self.config.get('chat_enabled', True)
@@ -417,6 +419,9 @@ class Game:
             self.player_data[uname] = data
 
         self.players = [p for p in active if p in self.player_data]
+        # Se o dono optou por assistir, continua fora da lista no rematch.
+        if getattr(self, 'creator_spectator', False):
+            self.set_creator_spectator(True)
         return {
             'last_winner': last_winner,
             'players': list(self.players),
@@ -465,6 +470,65 @@ class Game:
         }
         
         return True, "Espectador adicionado com sucesso"
+
+    def set_creator_spectator(self, enabled):
+        """Alterna o dono entre jogador e espectador (apenas no lobby)."""
+        if self.started or getattr(self, 'finished', False):
+            return False, 'Só é possível alterar o modo antes do início da partida'
+
+        enabled = bool(enabled)
+        creator = self.creator
+        old = self.player_data.get(creator)
+        socket_id = (old or {}).get('socket_id')
+
+        if enabled:
+            if creator in self.players:
+                self.players.remove(creator)
+            # Cartas que estavam na mão voltam ao baralho: espectador não joga.
+            if old and old.get('hand'):
+                self.deck.extend(old['hand'])
+                shuffle(self.deck)
+            state = self._make_player_state(creator, socket_id, deal_hand=False)
+            state['observer'] = True
+            state['spectator'] = True
+            state['life'] = 0
+            self.player_data[creator] = state
+            message = 'Você vai assistir à partida sem jogar.'
+        else:
+            if creator in self.players:
+                message = 'Você voltou para a lista de jogadores.'
+            elif creator in self.player_data:
+                if len(self.players) >= self.max_players:
+                    return False, 'Não há vaga livre para o criador voltar a jogar'
+                self.players.insert(0, creator)
+                self.player_data[creator] = self._make_player_state(
+                    creator, socket_id, deal_hand=True
+                )
+                message = 'Você voltou para a lista de jogadores.'
+            else:
+                message = 'Você entrará como jogador ao abrir a sala.'
+            if creator in self.player_data:
+                self.player_data[creator]['observer'] = False
+                self.player_data[creator]['spectator'] = False
+
+        if socket_id:
+            self.socket_to_username[socket_id] = creator
+        self.creator_spectator = enabled
+        self.config['creator_spectator'] = enabled
+        self.last_action_at = time.time()
+        return True, message
+
+    def remove_spectator(self, username):
+        """Remove um espectador da sala (inclusive o criador)."""
+        data = self.player_data.get(username)
+        if not data or not data.get('spectator'):
+            return False
+        self.player_data.pop(username, None)
+        for socket_id, uname in list(self.socket_to_username.items()):
+            if uname == username:
+                del self.socket_to_username[socket_id]
+        return True
+
     def remove_player(self, username):
         """Remove um jogador do jogo. Retorna (success, was_creator, winner)"""
         if username not in self.players or username not in self.player_data:

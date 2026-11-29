@@ -516,6 +516,13 @@ input::placeholder, textarea::placeholder { color: #6b6480; }
         </div>
         <div class="input-group">
           <label class="checkbox-label">
+            <input type="checkbox" id="create-creator-spectator">
+            🎬 Eu vou assistir (não jogar)
+          </label>
+          <small>Você cria a sala e acompanha a partida como espectador</small>
+        </div>
+        <div class="input-group">
+          <label class="checkbox-label">
             <input type="checkbox" id="create-chat-enabled" checked>
             💬 Chat ativo
           </label>
@@ -673,6 +680,7 @@ input::placeholder, textarea::placeholder { color: #6b6480; }
                 const maxPlayers = parseInt(document.getElementById('create-max-players').value);
                 const isPrivate = document.getElementById('create-private').checked;
                 const allowSpectators = document.getElementById('create-allow-spectators').checked;
+                const creatorSpectator = document.getElementById('create-creator-spectator').checked;
                 const chatEnabled = document.getElementById('create-chat-enabled').checked;
                 const modifiers = getSelectedModifiers();
                 
@@ -686,6 +694,7 @@ input::placeholder, textarea::placeholder { color: #6b6480; }
                     max_players: maxPlayers,
                     private: isPrivate,
                     allow_spectators: allowSpectators,
+                    creator_spectator: creatorSpectator,
                     chat_enabled: chatEnabled,
                     modifiers: modifiers,
                     modifier_names: modifierNames
@@ -712,6 +721,11 @@ input::placeholder, textarea::placeholder { color: #6b6480; }
                 // Aplicar allow_spectators
                 if (typeof config.allow_spectators === 'boolean') {
                     document.getElementById('create-allow-spectators').checked = config.allow_spectators;
+                }
+
+                // Aplicar creator_spectator
+                if (typeof config.creator_spectator === 'boolean') {
+                    document.getElementById('create-creator-spectator').checked = config.creator_spectator;
                 }
                 
                 // Aplicar chat_enabled
@@ -1295,6 +1309,7 @@ input::placeholder, textarea::placeholder { color: #6b6480; }
                 const maxPlayers = parseInt(document.getElementById('create-max-players').value);
                 const isPrivate = document.getElementById('create-private').checked;
                 const allowSpectators = document.getElementById('create-allow-spectators').checked;
+                const creatorSpectator = document.getElementById('create-creator-spectator').checked;
                 const chatEnabled = document.getElementById('create-chat-enabled').checked;
                 const modifiers = getSelectedModifiers();
                 
@@ -1315,6 +1330,7 @@ input::placeholder, textarea::placeholder { color: #6b6480; }
                     max_players: maxPlayers,
                     private: isPrivate,
                     allow_spectators: allowSpectators,
+                    creator_spectator: creatorSpectator,
                     chat_enabled: chatEnabled,
                     modifiers: modifiers
                 };
