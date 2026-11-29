@@ -311,12 +311,20 @@ body { padding: 0; }
 .input-group label { color: var(--muted); font-size: .86rem; font-weight: 600; }
 .input-group input[type="password"],
 .input-group input[type="text"],
-.input-group input[type="number"] {
-  padding: 11px 13px; border-radius: var(--radius-sm); font-family: inherit; font-size: .95rem;
+.input-group input[type="number"],
+.input-group select,
+.input-group textarea {
+  width: 100%; padding: 11px 13px; border-radius: var(--radius-sm);
+  font-family: inherit; font-size: .95rem;
   background: rgba(0,0,0,.35); border: 1px solid rgba(255,255,255,.12); color: var(--text);
   transition: border-color .18s, box-shadow .18s;
 }
-.input-group input:focus {
+.input-group textarea { min-height: 84px; line-height: 1.45; resize: vertical; }
+.input-group select { cursor: pointer; }
+.input-group select option { background: #1b1732; color: var(--text); }
+.input-group input:focus,
+.input-group select:focus,
+.input-group textarea:focus {
   outline: none; border-color: var(--border-strong);
   box-shadow: 0 0 0 3px rgba(240,193,75,.12);
 }
