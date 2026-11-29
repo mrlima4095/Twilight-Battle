@@ -118,6 +118,48 @@ def test_bases_incompletas_usam_dano_normal_sem_dados(monkeypatch):
     assert defense['life'] == 200
 
 
+def test_ataque_cheio_tira_dados_mesmo_com_defesa_incompleta(monkeypatch):
+    g = _game()
+    for i in range(3):
+        g.player_data['alice']['attack_bases'][i] = _card(f'a{i}', 'orc', 100, 500)
+    defense = _card('d0', 'centauro', 10, 500)
+    g.player_data['bob']['defense_bases'][0] = defense
+
+    _rig_dice(monkeypatch, [3, 3, 3])
+    result = g.attack('alice', 'bob')
+
+    assert result['success'] is True
+    assert [d['face'] for d in result['dice']['attack']] == [3, 3, 3]
+    assert result['dice']['defense'] == []
+    assert result['dice']['defense_incomplete'] is True
+    assert result['total_attack'] == 300
+    # Sem dados de defesa, o dano vai normal por sucessão na defesa existente.
+    assert defense['life'] == 200
+    assert result['damage_to_player'] == 0
+
+
+def test_defesa_cheia_tira_dados_mesmo_sem_todos_os_ataques(monkeypatch):
+    g = _game()
+    g.player_data['alice']['attack_bases'][0] = _card('a0', 'orc', 1000, 500)
+    defenses = []
+    for i in range(6):
+        card = _card(f'd{i}', 'centauro', 10, 500)
+        defenses.append(card)
+        g.player_data['bob']['defense_bases'][i] = card
+
+    _rig_dice(monkeypatch, [6, 6, 6, 6, 6, 6])
+    result = g.attack('alice', 'bob')
+
+    assert result['success'] is True
+    assert result['dice']['attack'] == []
+    assert [d['face'] for d in result['dice']['defense']] == [6] * 6
+    assert result['dice']['defense_incomplete'] is False
+    assert result['total_attack'] == 1000
+    assert g.player_data['bob']['defense_bases'] == [None, None] + defenses[2:]
+    assert result['cards_destroyed'] == ['centauro', 'centauro']
+    assert result['damage_to_player'] == 0
+
+
 def test_mods_de_bases_ajustam_a_quantidade_de_dados(monkeypatch):
     g = _game(['war_front', 'open_field'])
     for i in range(5):

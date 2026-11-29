@@ -2531,9 +2531,11 @@ body::before {
                 ? '<p style="color:#ffa500;">🪤 Armadilha ativa: sem dados de defesa — o efeito da armadilha foi usado!</p>'
                 : (dice.trap_silenced
                     ? '<p style="color:#b8b0cc;">🔇 Armadilha silenciada: sem dados de defesa e sem efeito.</p>'
-                    : ((dice.defense || []).length
-                        ? `<div class="dice-stage">${facesHtml(dice.defense)}</div>`
-                        : ''));
+                    : (dice.defense_incomplete
+                        ? '<p style="color:#b8b0cc;">🛡️ Defesa incompleta: o dano segue normal por sucessão.</p>'
+                        : ((dice.defense || []).length
+                            ? `<div class="dice-stage">${facesHtml(dice.defense)}</div>`
+                            : '')));
 
             return Swal.fire({
                 title: `🎲 ${escapeHtml(attacker)} → ${escapeHtml(target)}`,

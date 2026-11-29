@@ -1232,8 +1232,10 @@ class Game:
         if not attacker or not defender:
             return {'success': False, 'message': 'Dados do jogador não encontrados'}
         
-        # Dados de combate: só valem quando TODAS as bases dos dois lados estão
-        # ocupadas. Um dado por base (3 ou 5 no ataque, 6 ou 1 na defesa).
+        # Dados de combate: um dado por base ocupada.
+        # Ataque: basta o atacante estar com TODAS as bases preenchidas.
+        # Defesa: só rola se o alvo estiver com TODAS as bases preenchidas;
+        # se faltar alguma, o dano segue normal por sucessão.
         atk_slots = list(attacker['attack_bases'])
         def_slots = list(defender['defense_bases'])
         all_attack_filled = bool(atk_slots) and all(
@@ -1246,15 +1248,15 @@ class Game:
         active_trap_in_field = any(
             card and card.get('type') == 'trap' for card in def_slots
         )
-        use_dice = all_attack_filled and all_defense_filled
+        use_attack_dice = all_attack_filled
         # Armadilha em campo substitui os dados de defesa pelo efeito dela.
-        use_defense_dice = use_dice and not active_trap_in_field
+        use_defense_dice = all_defense_filled and not active_trap_in_field
 
         attack_dice = []
         defense_dice = []
         defense_shares = {}
         dice_payload = None
-        if use_dice:
+        if use_attack_dice or use_defense_dice:
             dice_payload = {
                 'mode': 'dice',
                 'attacker_name': attacker['name'],
@@ -1262,6 +1264,7 @@ class Game:
                 'attack': attack_dice,
                 'defense': defense_dice,
                 'trap_skip': active_trap_in_field,
+                'defense_incomplete': not all_defense_filled,
             }
 
         # Calcular poder de ataque
@@ -1273,7 +1276,7 @@ class Game:
             if card and card.get('type') == 'creature' and not card.get('petrified'):
                 has_attack_cards = True
                 card_attack = card.get('attack', 0)
-                if use_dice:
+                if use_attack_dice:
                     face = random.randint(1, 6)
                     multiplier = ATTACK_DICE_MULTIPLIERS[face]
                     card_attack = int(round(card_attack * multiplier))

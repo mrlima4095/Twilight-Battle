@@ -235,6 +235,8 @@ def _dice_section(dice):
         lines.append('🪤 Armadilha ativa: sem dados de defesa; efeito da armadilha usado.')
     if dice.get('trap_silenced'):
         lines.append('🔇 Armadilha silenciada: sem dados de defesa e sem efeito.')
+    if dice.get('defense_incomplete'):
+        lines.append('🛡️ Defesa incompleta: dano normal por sucessão.')
     return _section('🎲 Dados do combate', '<br>'.join(lines)) if lines else ''
 
 
