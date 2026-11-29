@@ -101,3 +101,9 @@ def test_profile_pages_and_game_expose_avatar_ui(client):
     assert 'TwilightAvatars.create(playerId, 30)' in game
     assert 'TwilightAvatars.create(playerId, 30)' in spectate
     assert 'class="chat-avatar"' in spectate
+
+    css = (ROOT / 'static' / 'css' / 'avatars.css').read_text()
+    js = (ROOT / 'static' / 'js' / 'twilight-avatars.js').read_text()
+    assert '.avatar-shell .avatar-img' in css
+    assert 'position: absolute;' in css
+    assert "entry.initial.style.display = 'none'" in js

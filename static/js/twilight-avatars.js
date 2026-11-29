@@ -65,6 +65,9 @@
       entry.initial.style.display = '';
     };
     entry.wrap.insertBefore(img, entry.initial);
+    // A imagem cobre a inicial: nunca mostra as duas juntas (nem em PNG com
+    // transparência). Se falhar, o onerror acima devolve a letra.
+    entry.initial.style.display = 'none';
   }
 
   function flush() {

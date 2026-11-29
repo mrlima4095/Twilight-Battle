@@ -1,5 +1,6 @@
 /* Fotos de perfil — compartilhada por menu, sala, spectate e admin. */
 .avatar-shell {
+  position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -15,6 +16,8 @@
   line-height: 1;
 }
 .avatar-shell .avatar-img {
+  position: absolute;
+  inset: 0;
   display: block;
   width: 100%;
   height: 100%;
