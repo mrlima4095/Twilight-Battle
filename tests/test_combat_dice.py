@@ -78,6 +78,9 @@ def test_faces_de_ataque_e_defesa_usam_todas_as_bases(monkeypatch):
     assert [d['percent'] for d in dice['defense']] == [0, 25, 25, 50, 50, 100]
     assert [d['slot'] for d in dice['attack']] == [1, 2, 3]
     assert [d['slot'] for d in dice['defense']] == [1, 2, 3, 4, 5, 6]
+    assert [d['power'] for d in dice['attack']] == [100, 100, 100]
+    assert dice['total_attack'] == 300
+    assert [d['damage_cap'] for d in dice['defense']] == [0, 75, 75, 150, 150, 300]
 
     # 300 de ataque: D1 nada, D2 75, D3 75, D4 150 e o resto para D5/D6.
     assert [card['life'] for card in defenses] == [500, 425, 425, 350, 500, 500]
@@ -258,8 +261,9 @@ def test_relatorio_de_ataque_guarda_os_dados():
         'mode': 'dice',
         'attacker_name': 'Alice',
         'target_name': 'Bob',
-        'attack': [{'side': 'attack', 'slot': 1, 'label': '⚔️ Ataque 1', 'face': 6, 'percent': 150}],
-        'defense': [{'side': 'defense', 'slot': 1, 'label': '🛡️ Defesa 1', 'face': 1, 'percent': 0}],
+        'total_attack': 900,
+        'attack': [{'side': 'attack', 'slot': 1, 'label': '⚔️ Ataque 1', 'card_name': 'Orc', 'face': 6, 'percent': 150, 'power': 900}],
+        'defense': [{'side': 'defense', 'slot': 1, 'label': '🛡️ Defesa 1', 'card_name': 'Centauro', 'face': 1, 'percent': 0, 'damage_cap': 0}],
         'trap_skip': False,
     }
     detail = create_report(g, 'alice', 'bob', {'success': True, 'dice': dice})
@@ -268,8 +272,9 @@ def test_relatorio_de_ataque_guarda_os_dados():
     assert report['result']['dice'] == dice
     html = render_report_html(report, 'alice')
     assert '🎲 Dados do combate' in html
-    assert '🎲 6 (150%)' in html
-    assert '🎲 1 (0%)' in html
+    assert 'Total a ser levado de dano: 900' in html
+    assert 'Orc: 🎲 6 (150%) → 900' in html
+    assert 'Centauro: 🎲 1 (0%) → 0' in html
 
 
 @pytest.mark.parametrize('face,percent', sorted(ATTACK_DICE_MULTIPLIERS.items()))

@@ -1275,17 +1275,21 @@ class Game:
         for i, card in enumerate(attacker['attack_bases']):
             if card and card.get('type') == 'creature' and not card.get('petrified'):
                 has_attack_cards = True
-                card_attack = card.get('attack', 0)
+                base_attack = card.get('attack', 0)
+                card_attack = base_attack
                 if use_attack_dice:
                     face = random.randint(1, 6)
                     multiplier = ATTACK_DICE_MULTIPLIERS[face]
-                    card_attack = int(round(card_attack * multiplier))
+                    card_attack = int(round(base_attack * multiplier))
                     attack_dice.append({
                         'side': 'attack',
                         'slot': i + 1,
                         'label': f'⚔️ Ataque {i + 1}',
+                        'card_name': card.get('name', 'Criatura'),
                         'face': face,
                         'percent': int(multiplier * 100),
+                        'base_attack': base_attack,
+                        'power': card_attack,
                     })
                 attack_power += card_attack
                 attacking_cards.append({
@@ -1307,6 +1311,9 @@ class Game:
         for talisman in attacker['hand']:
             if talisman.get('id') == 'talisma_guerreiro':
                 attack_power += 1024
+
+        if dice_payload is not None:
+            dice_payload['total_attack'] = attack_power
         
         # Silêncio / Selo: pular armadilhas
         skip_traps = False
@@ -1445,8 +1452,10 @@ class Game:
                     'side': 'defense',
                     'slot': i + 1,
                     'label': f'🛡️ Defesa {i + 1}',
+                    'card_name': card.get('name', 'Criatura'),
                     'face': face,
                     'percent': int(share * 100),
+                    'damage_cap': int(round(attack_power * share)),
                 })
 
         # Se chegou aqui, não houve armadilha que cancelou/refletiu/transferiu o ataque

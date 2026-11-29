@@ -217,6 +217,8 @@ def _dice_section(dice):
     if not isinstance(dice, dict) or dice.get('mode') != 'dice':
         return ''
     lines = []
+    if dice.get('total_attack') is not None:
+        lines.append(f"<strong>💥 Total a ser levado de dano: {_e(dice['total_attack'])}</strong>")
     for side, label in (('attack', '⚔️ Ataque'), ('defense', '🛡️ Defesa')):
         faces = dice.get(side) or []
         if not faces:
@@ -225,9 +227,11 @@ def _dice_section(dice):
         for item in faces:
             if not isinstance(item, dict):
                 continue
+            value = item.get('power') if side == 'attack' else item.get('damage_cap')
+            suffix = f" → {_e(value)}" if value is not None else ''
             rendered.append(
-                f"{_e(item.get('label'))}: 🎲 {_e(item.get('face'))} "
-                f"({_e(item.get('percent'))}%)"
+                f"{_e(item.get('card_name') or item.get('label'))}: 🎲 {_e(item.get('face'))} "
+                f"({_e(item.get('percent'))}%){suffix}"
             )
         if rendered:
             lines.append(f"<strong>{label}</strong><br>" + '<br>'.join(rendered))

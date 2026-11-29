@@ -314,7 +314,8 @@ def test_mobile_layout_reserves_space_and_compacts_cards():
 def test_desktop_allows_scroll_and_spectator_notice_is_out_of_the_board():
     html = (ROOT / 'templates' / 'game' / 'game.html').read_text()
     assert 'html, body { height: auto; min-height: 100%; overflow-x: hidden; overflow-y: auto; }' in html
-    assert 'grid-template-rows: auto auto auto;' in html
+    assert 'grid-template-rows: auto auto minmax(0, 1fr);' in html
+    assert '.player-area .hand-area { flex: 1 1 auto; min-height: 0; }' in html
     assert '#spectator-message.waiting-room {' in html
     assert 'grid-row: 4; z-index: 1;' in html
     assert 'min-width: 0; min-height: 0; overflow: visible;' in html
