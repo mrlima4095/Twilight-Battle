@@ -189,6 +189,15 @@ def test_card_interactions_have_safe_fallbacks():
     assert 'window.selectSpell = function(spellId, needsTarget)' in html
     assert "const targetSpells = ['feitico_cortes', 'feitico_troca', 'feitico_capitalista', 'feitico_cura'];" in html
 
+    # Arraste da mão para as bases próprias (mouse e toque), sem novos eventos.
+    assert 'function makeHandCardDraggable(element, card, handIndex)' in html
+    assert 'function canDropCardOnBase(card, baseType)' in html
+    assert 'function playDraggedCardToBase(card, baseType, index, handIndex)' in html
+    assert "closest('#player-area .base-slot')" in html
+    assert 'pointerup' in html and 'pointercancel' in html
+    assert '.card.draggable-card { cursor: grab; touch-action: none; }' in html
+    assert '.base-slot.drag-over {' in html
+
 
 def test_repeated_play_and_draw_errors_are_toasts():
     html = (ROOT / 'templates' / 'game' / 'game.html').read_text()

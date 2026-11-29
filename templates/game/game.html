@@ -424,6 +424,18 @@ body::before {
 .base-slot.creature-highlight {
   border-color: var(--green) !important; box-shadow: 0 0 12px rgba(61,220,151,.25);
 }
+/* Arraste de cartas da mão para as bases próprias */
+.base-slot.drag-over {
+  border-style: solid !important; border-color: var(--gold) !important;
+  background: rgba(240,193,75,.18) !important;
+  box-shadow: 0 0 0 3px rgba(240,193,75,.28), var(--glow-gold) !important;
+  transform: translateY(-2px);
+}
+.base-slot.drag-over.invalid {
+  border-color: var(--red) !important;
+  background: rgba(255,77,109,.14) !important;
+  box-shadow: 0 0 0 3px rgba(255,77,109,.22) !important;
+}
 .base-slot.wounded {
   box-shadow: inset 0 0 0 1px rgba(255,77,109,.4);
 }
@@ -539,6 +551,14 @@ body::before {
 .card.selected {
   border-color: var(--gold); box-shadow: 0 0 0 2px rgba(240,193,75,.4), var(--glow-gold);
   transform: translateY(-5px);
+}
+.card.draggable-card { cursor: grab; touch-action: none; }
+.card.draggable-card:active { cursor: grabbing; }
+.card.is-dragging-card { opacity: .45; transform: scale(.96); }
+.drag-card-ghost {
+  position: fixed; z-index: 3000; pointer-events: none; opacity: .92;
+  transform: rotate(-4deg) scale(1.04);
+  box-shadow: 0 18px 40px rgba(0,0,0,.6), var(--glow-gold);
 }
 .card.creature { border-top: 3px solid #ff6b8a; }
 .card.spell { border-top: 3px solid #9b7bff; }
@@ -3382,6 +3402,9 @@ body::before {
                         cardElement.onclick = () => selectCard(card, index);
                     }
                     cardElement.oncontextmenu = (evt) => showHandCardMenu(evt, card, index);
+                    if (card.type === 'creature' || card.type === 'trap') {
+                        makeHandCardDraggable(cardElement, card, index);
+                    }
                     handCards.appendChild(cardElement);
                 });
             } else {
@@ -3511,6 +3534,160 @@ body::before {
                 ${stats ? `<div class="card-stats">${stats}</div>` : ''}
             `;
             return div;
+        }
+
+        // Arrastar criaturas (e armadilhas na defesa) da mão para as bases próprias.
+        // Usa Pointer Events para funcionar com mouse e toque, sem novos eventos Socket.IO.
+        let handDragState = null;
+
+        function canDropCardOnBase(card, baseType) {
+            if (!card) return false;
+            if (baseType === 'attack') return card.type === 'creature';
+            if (baseType === 'defense') return card.type === 'creature' || card.type === 'trap';
+            return false;
+        }
+
+        function makeHandCardDraggable(element, card, handIndex) {
+            element.classList.add('draggable-card');
+
+            // Um arraste não pode virar clique (que abriria o modal de seleção).
+            const originalClick = element.onclick;
+            element.onclick = function(evt) {
+                if (element.dataset.dragSuppressClick === '1') {
+                    delete element.dataset.dragSuppressClick;
+                    return;
+                }
+                if (originalClick) originalClick(evt);
+            };
+
+            element.addEventListener('pointerdown', function(e) {
+                if (e.pointerType === 'mouse' && e.button !== 0) return;
+                if (!gameState || gameState.current_turn !== currentUsername) return;
+                const rect = element.getBoundingClientRect();
+                handDragState = {
+                    pointerId: e.pointerId,
+                    element: element,
+                    card: card,
+                    handIndex: handIndex,
+                    startX: e.clientX,
+                    startY: e.clientY,
+                    offsetX: e.clientX - rect.left,
+                    offsetY: e.clientY - rect.top,
+                    moved: false,
+                    ghost: null,
+                    target: null,
+                };
+                try { element.setPointerCapture(e.pointerId); } catch (err) {}
+            });
+
+            element.addEventListener('pointermove', function(e) {
+                const state = handDragState;
+                if (!state || state.pointerId !== e.pointerId || state.element !== element) return;
+                if (!state.moved) {
+                    if (Math.abs(e.clientX - state.startX) + Math.abs(e.clientY - state.startY) < 8) return;
+                    state.moved = true;
+                    element.classList.add('is-dragging-card');
+
+                    const ghost = element.cloneNode(true);
+                    ghost.classList.remove('selected', 'is-dragging-card');
+                    ghost.classList.add('drag-card-ghost');
+                    ghost.style.width = `${element.offsetWidth}px`;
+                    ghost.style.height = `${element.offsetHeight}px`;
+                    ghost.style.left = `${e.clientX - state.offsetX}px`;
+                    ghost.style.top = `${e.clientY - state.offsetY}px`;
+                    document.body.appendChild(ghost);
+                    state.ghost = ghost;
+                }
+
+                e.preventDefault();
+                state.ghost.style.left = `${e.clientX - state.offsetX}px`;
+                state.ghost.style.top = `${e.clientY - state.offsetY}px`;
+
+                const under = document.elementFromPoint(e.clientX, e.clientY);
+                const slot = under && under.closest ? under.closest('#player-area .base-slot') : null;
+                if (state.target && state.target !== slot) {
+                    state.target.classList.remove('drag-over', 'invalid');
+                }
+                state.target = slot;
+                if (slot) {
+                    const valid = canDropCardOnBase(state.card, slot.dataset.type);
+                    slot.classList.add('drag-over');
+                    slot.classList.toggle('invalid', !valid);
+                }
+            });
+
+            function finishDrag(e, allowDrop) {
+                const state = handDragState;
+                if (!state || state.pointerId !== e.pointerId || state.element !== element) return;
+                handDragState = null;
+                if (state.ghost) state.ghost.remove();
+                element.classList.remove('is-dragging-card');
+                if (state.target) state.target.classList.remove('drag-over', 'invalid');
+                try { element.releasePointerCapture(e.pointerId); } catch (err) {}
+
+                if (state.moved) {
+                    element.dataset.dragSuppressClick = '1';
+                    setTimeout(() => { delete element.dataset.dragSuppressClick; }, 350);
+                }
+                const slot = allowDrop && state.moved ? state.target : null;
+                if (slot && canDropCardOnBase(state.card, slot.dataset.type)) {
+                    playDraggedCardToBase(
+                        state.card, slot.dataset.type, Number(slot.dataset.index), state.handIndex
+                    );
+                }
+            }
+
+            element.addEventListener('pointerup', (e) => finishDrag(e, true));
+            element.addEventListener('pointercancel', (e) => finishDrag(e, false));
+        }
+
+        function playDraggedCardToBase(card, baseType, index, handIndex) {
+            if (!card) return;
+            if (!gameState || gameState.current_turn !== currentUsername) {
+                showCardDetails(card, currentUsername, 'hand', handIndex, false, true);
+                return;
+            }
+
+            if (baseType === 'attack' && card.type !== 'creature') {
+                return Swal.fire({
+                    icon: 'error',
+                    title: 'Carta inválida',
+                    text: 'Apenas criaturas podem ser colocadas em posições de ATAQUE',
+                    background: '#1a1a2e', color: '#fff', confirmButtonColor: '#ffd700'
+                });
+            }
+            if (baseType === 'defense' && card.type !== 'creature' && card.type !== 'trap') {
+                return Swal.fire({
+                    icon: 'error',
+                    title: 'Carta inválida',
+                    text: `Apenas criaturas e armadilhas podem ser colocadas em posições de DEFESA (tipo: ${card.type})`,
+                    background: '#1a1a2e', color: '#fff', confirmButtonColor: '#ffd700'
+                });
+            }
+
+            Swal.close();
+            if (card.type === 'trap') {
+                Swal.fire({
+                    icon: 'info',
+                    title: '⚠️ Armadilha posicionada!',
+                    text: `${card.name} foi colocada em posição de defesa. Será ativada quando atacada!`,
+                    timer: 2000, showConfirmButton: false,
+                    background: '#1a1a2e', color: '#fff'
+                });
+            }
+
+            socket.emit('player_action', {
+                game_id: gameId,
+                action: 'play_card',
+                params: {
+                    card_id: card.instance_id,
+                    position_type: baseType,
+                    position_index: index
+                }
+            });
+
+            selectedCard = null;
+            actionMode = null;
         }
 
         function getCardEmoji(card) {
