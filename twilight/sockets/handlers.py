@@ -80,8 +80,26 @@ def handle_join_game(data):
     game = games[game_id]
     game.last_action_at = time.time()
 
-    # Se já começou e o usuário não está no jogo, não permite
+    # Partida iniciada e usuário de fora: entra como espectador (sem evento novo).
     if game.started and username not in game.player_data:
+        if getattr(game, 'allow_spectators', True):
+            success, message = game.add_spectator(request.sid, username)
+            if success:
+                join_room(game_id)
+                update_user_game(username, game_id)
+                broadcast_system_message(game_id, f'👁️ {username} entrou como espectador')
+                emit('spectator_joined', {
+                    **lobby_payload(game),
+                    'username': username,
+                    'players': lobby_players(game),
+                    'spectator': True,
+                }, room=game_id)
+                emit('spectate_success', {
+                    'username': username,
+                    'game_started': True,
+                    'spectator': True,
+                })
+                return
         emit('error', {'message': 'Jogo já começou. Use espectador se quiser assistir.'})
         return
 
@@ -305,6 +323,8 @@ def handle_get_game_state(data):
         'starting_life': getattr(game, 'starting_life', 1200),
         'day_cycle_length': getattr(game, 'day_cycle_length', 24),
         'first_round': bool(getattr(game, 'first_round', False)),
+        # Inteiro: o cliente mostra "Preparação (x/total)" no badge de turno.
+        'players_acted': len(getattr(game, 'players_acted', ()) or ()),
         'attacks_blocked': bool(getattr(game, 'attacks_blocked', False)),
     }
     
@@ -513,7 +533,16 @@ def handle_reconnect_game(data):
     
     game = games[game_id]
     game.last_action_at = time.time()
-    
+
+    # Mesmo tratamento do join_game: dono-espectador não entra em players[].
+    if (
+        username == game.creator
+        and getattr(game, 'creator_spectator', False)
+        and username not in game.player_data
+        and not game.started
+    ):
+        game.set_creator_spectator(True)
+
     # Tentar reconectar
     result = game.reconnect_player(request.sid, username)
     
@@ -522,14 +551,9 @@ def handle_reconnect_game(data):
         join_room(game_id)
         update_user_game(username, game_id)
 
-        players_list = [
-            {'username': p, 'name': game.player_data[p]['name']}
-            for p in game.players if p in game.player_data
-        ]
-
         emit('player_joined', {
+            **lobby_payload(game),
             'username': username,
-            'players': players_list,
             'reconnected': True
         }, room=game_id)
         if game.started:
@@ -543,26 +567,31 @@ def handle_reconnect_game(data):
             'finished': bool(getattr(game, 'finished', False)),
             'winner': getattr(game, 'winner', None),
             'winner_name': None,
+            'spectator': bool(result.get('spectator')),
+            'creator_spectator': bool(getattr(game, 'creator_spectator', False)),
         })
     else:
         # Se não estava na partida mas a sala está em lobby, tenta entrar
         if not game.started and username not in game.player_data:
-            if game.add_player(request.sid, username):
+            joined = (
+                game.set_creator_spectator(True)[0]
+                if username == game.creator and getattr(game, 'creator_spectator', False)
+                else game.add_player(request.sid, username)
+            )
+            if joined:
                 join_room(game_id)
                 update_user_game(username, game_id)
-                players_list = [
-                    {'username': p, 'name': game.player_data[p]['name']}
-                    for p in game.players if p in game.player_data
-                ]
                 broadcast_system_message(game_id, f'{username} entrou na sala')
                 emit('player_joined', {
+                    **lobby_payload(game),
                     'username': username,
-                    'players': players_list,
                 }, room=game_id)
                 emit('reconnect_success', {
                     'username': username,
                     'game_started': False,
                     'finished': False,
+                    'spectator': bool((game.player_data.get(username) or {}).get('spectator')),
+                    'creator_spectator': bool(getattr(game, 'creator_spectator', False)),
                 })
                 return
         emit('error', {'message': result['message']})

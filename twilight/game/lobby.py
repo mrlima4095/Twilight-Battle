@@ -57,6 +57,7 @@ def lobby_payload(game, message: str | None = None) -> dict:
         'bot_difficulty': normalize_bot_difficulty(getattr(game, 'bot_difficulty', 'normal')),
         'creator': game.creator,
         'creator_spectator': bool(getattr(game, 'creator_spectator', False)),
+        'modifiers': list(getattr(game, 'modifiers', []) or []),
         'spectators': [
             {
                 'username': uname,

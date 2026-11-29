@@ -431,6 +431,91 @@ class Game:
             'game_id': self.game_id,
             'creator': self.creator,
         }
+    def apply_room_config(self, max_players=None, modifiers=None):
+        """Reconfigura o lobby (mods/vagas) e recalcula tudo que depende disso."""
+        if self.started or getattr(self, 'finished', False):
+            return False, 'Só é possível alterar configs antes do início da partida'
+
+        if max_players is not None:
+            self.max_players = int(max_players)
+            self.config['max_players'] = self.max_players
+        if modifiers is not None:
+            self.modifiers = list(modifiers)
+            self.config['modifiers'] = list(self.modifiers)
+
+        # Mesmos cálculos de __init__/reset_to_lobby, agora em tempo real.
+        self.day_cycle_length = 6 if 'fast_cycle' in self.modifiers else 24
+        self.first_round = 'no_first_round' not in self.modifiers
+        self.attacks_blocked = self.first_round
+        self.attack_slot_count = 5 if 'war_front' in self.modifiers else 3
+        self.defense_slot_count = 1 if 'open_field' in self.modifiers else 6
+        self.starting_life = 600 if 'hardcore' in self.modifiers else 1200
+        if 'empty_hand' in self.modifiers:
+            self.starting_hand_size = 0
+        elif 'big_hand' in self.modifiers:
+            self.starting_hand_size = 8
+        else:
+            self.starting_hand_size = 5
+        self.deck = create_deck(self.modifiers)
+
+        # Redistribui mãos/bases preservando bots, nomes, dificuldade e espectadores.
+        active = list(self.players)
+        sockets = dict(self.socket_to_username)
+        meta = {
+            uname: {
+                key: data.get(key)
+                for key in (
+                    'is_bot', 'name', 'bot_difficulty', 'spectator',
+                    'observer', 'socket_id',
+                )
+                if key in data
+            }
+            for uname, data in (self.player_data or {}).items()
+        }
+        self.player_data = {}
+        self.socket_to_username = {}
+
+        def _socket_for(uname):
+            sid = (meta.get(uname) or {}).get('socket_id')
+            if sid:
+                return sid
+            for sid, owner in sockets.items():
+                if owner == uname:
+                    return sid
+            return None
+
+        for uname in active:
+            sid = _socket_for(uname)
+            if sid:
+                self.socket_to_username[sid] = uname
+            state = self._make_player_state(uname, sid, deal_hand=True)
+            for key in ('is_bot', 'name', 'bot_difficulty'):
+                value = (meta.get(uname) or {}).get(key)
+                if value is not None:
+                    state[key] = value
+            self.player_data[uname] = state
+
+        for uname, flags in meta.items():
+            if uname in self.player_data or not flags.get('spectator'):
+                continue
+            sid = _socket_for(uname)
+            if sid:
+                self.socket_to_username[sid] = uname
+            state = self._make_player_state(uname, sid, deal_hand=False)
+            state['spectator'] = True
+            state['observer'] = True
+            state['life'] = 0
+            self.player_data[uname] = state
+
+        if getattr(self, 'creator_spectator', False) and self.creator not in self.player_data:
+            self.set_creator_spectator(True)
+
+        self.current_turn = 0
+        self.turn_actions_used = {}
+        self.turn_extra_actions = {}
+        self.last_action_at = time.time()
+        return True, 'Configuração da sala atualizada'
+
     def add_spectator(self, socket_id, username):
         """Adiciona um espectador ao jogo"""
         if username in self.players or username in self.player_data:

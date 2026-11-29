@@ -135,11 +135,24 @@ body::before {
 
 /* ── Waiting room ── */
 .waiting-room {
-  text-align: center; padding: 48px 28px; margin: 40px auto; max-width: 520px;
+  text-align: center; padding: 32px 24px; margin: 40px auto;
+  max-width: min(980px, calc(100vw - 32px));
   background: var(--panel); backdrop-filter: blur(16px);
   border: 1px solid var(--border); border-radius: 22px; box-shadow: var(--shadow);
   animation: fade-up .5s ease;
 }
+.waiting-room-columns {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px; align-items: start; text-align: left;
+}
+.waiting-col { min-width: 0; min-height: 0; }
+.waiting-col h3 { color: var(--gold); font-family: var(--font-display); font-size: 1rem; margin-bottom: 8px; }
+.lobby-guest-hint {
+  margin-top: 12px; padding: 14px; border-radius: 12px;
+  background: rgba(0,0,0,.2); border: 1px solid rgba(255,255,255,.06);
+  color: var(--muted); font-size: .82rem; text-align: center;
+}
+#spectator-message.waiting-room { max-width: 520px; }
 @keyframes fade-up { from { opacity:0; transform: translateY(12px); } to { opacity:1; transform:none; } }
 @keyframes pulse-glow { 0%,100% { box-shadow: 0 0 0 0 rgba(61,220,151,.0); } 50% { box-shadow: 0 0 20px rgba(61,220,151,.25); } }
 .waiting-room h2 {
@@ -157,7 +170,13 @@ body::before {
   text-align: left;
 }
 .players-list p { color: var(--muted); font-size: .85rem; text-transform: uppercase; letter-spacing: .06em; margin-bottom: 10px; }
-#player-names { list-style: none; display: flex; flex-direction: column; gap: 8px; }
+#player-names {
+  list-style: none; display: flex; flex-direction: column; gap: 8px;
+  max-height: min(38vh, 300px); overflow-y: auto; overscroll-behavior: contain;
+  padding-right: 6px;
+}
+#player-names::-webkit-scrollbar { width: 6px; }
+#player-names::-webkit-scrollbar-thumb { background: rgba(155,123,255,.45); border-radius: 6px; }
 #player-names li {
   padding: 10px 14px; border-radius: 10px;
   background: rgba(155,123,255,.08); border: 1px solid rgba(155,123,255,.2);
@@ -212,6 +231,22 @@ body::before {
   background: rgba(94,231,255,.14); border: 1px solid rgba(94,231,255,.3);
   color: var(--cyan); font-size: .7rem; font-weight: 700;
 }
+.lobby-config-grid {
+  display: flex; flex-wrap: wrap; gap: 8px; align-items: end; justify-content: center;
+  margin-top: 8px;
+}
+.lobby-modifiers {
+  max-height: 132px; overflow-y: auto; overscroll-behavior: contain;
+  margin-top: 8px; padding: 8px; border-radius: 10px;
+  background: rgba(0,0,0,.28); border: 1px solid rgba(255,255,255,.07);
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px;
+}
+.lobby-modifier-label {
+  display: flex; align-items: flex-start; gap: 6px; cursor: pointer;
+  color: var(--text); font-size: .78rem; line-height: 1.25;
+}
+.lobby-modifier-label input { width: 15px; height: 15px; flex: 0 0 auto; accent-color: #ffd700; }
+#lobby-config-status { color: var(--muted); font-size: .78rem; min-height: 16px; margin-top: 6px; text-align: center; }
 
 /* ── Opponents (horizontal, compacto) ── */
 .opponents-area {
@@ -731,7 +766,8 @@ body::before {
   #spectator-message.waiting-room {
     grid-column: 1; grid-row: 2 / -1; z-index: 2;
     align-self: center; justify-self: center;
-    margin: 0; padding: 24px 28px;
+    width: min(980px, calc(100% - 24px)); max-height: calc(100dvh - 88px);
+    overflow: hidden; margin: 0; padding: 20px 24px;
   }
 
   /* grade auto-fit: os cards se ajustam ao espaço, sem sobras nas laterais */
@@ -862,6 +898,7 @@ body::before {
   .opponents-area > .opponent-card .base-slot .slot-stats { font-size: .6rem; }
 }
 @media (max-width: 900px) {
+  .waiting-room-columns { grid-template-columns: 1fr; }
   .game-header { align-items: flex-start; }
   .game-title { flex-basis: 100%; }
   .game-info { justify-content: flex-start; flex-basis: 100%; }
@@ -873,6 +910,8 @@ body::before {
   .game-header { padding: 10px 12px; gap: 8px; }
   .game-title { font-size: 1.1rem; gap: 8px; }
   .waiting-room { padding: 28px 16px; margin: 24px auto; }
+  .lobby-modifiers { grid-template-columns: 1fr; }
+  #player-names { max-height: min(34vh, 260px); }
   .opponents-area { grid-template-columns: 1fr; }
   .player-area { padding: 12px; }
   .base-slot { width: 68px; height: 84px; min-width: 68px; max-width: 68px; min-height: 84px; max-height: 84px; }
@@ -984,40 +1023,67 @@ body::before {
   </div>
 
   <div class="waiting-room" id="waiting-room">
-    <h2>Aguardando jogadores...</h2>
-    <p>Código da sala</p>
-    <p><strong>{{ game_id }}</strong></p>
-    <div class="players-list" id="players-list">
-      <p>Jogadores na sala</p>
-      <ul id="player-names"></ul>
-    </div>
-    <div class="host-bot-controls" id="host-bot-controls" style="display:none">
-      <h3>🤖 Configurar bots (dono da sala)</h3>
-      <p style="font-size:.82rem" id="bot-slots-info">—</p>
-      <div class="host-bot-row">
-        <div class="host-bot-field">
-          <label for="bot-difficulty-select">Dificuldade</label>
-          <select id="bot-difficulty-select">
-            <option value="easy">Fácil</option>
-            <option value="normal" selected>Normal</option>
-            <option value="hard">Difícil</option>
-          </select>
+    <div class="waiting-room-columns">
+      <section class="waiting-col waiting-col-players">
+        <h2>Aguardando jogadores...</h2>
+        <p>Código da sala</p>
+        <p><strong>{{ game_id }}</strong></p>
+        <div class="players-list" id="players-list">
+          <p>Jogadores na sala</p>
+          <ul id="player-names"></ul>
         </div>
-        <div class="host-bot-field">
-          <label for="bot-count-input">Qtd. bots</label>
-          <input type="number" id="bot-count-input" min="1" max="1" value="1">
+      </section>
+      <section class="waiting-col waiting-col-settings">
+        <h3>⚙️ Configs da sala e bots</h3>
+        <div class="host-bot-controls" id="host-bot-controls" style="display:none">
+          <p style="font-size:.82rem" id="bot-slots-info">—</p>
+          <div class="lobby-config-grid">
+            <div class="host-bot-field">
+              <label for="lobby-max-players">Máx. jogadores</label>
+              <select id="lobby-max-players">
+                <option value="2">2</option><option value="3">3</option>
+                <option value="4">4</option><option value="5">5</option>
+                <option value="6" selected>6</option><option value="7">7</option>
+                <option value="8">8</option><option value="9">9</option>
+                <option value="10">10</option><option value="11">11</option>
+                <option value="12">12</option>
+              </select>
+            </div>
+            <button class="bot-btn" id="lobby-save-config-btn" type="button">Salvar configs</button>
+          </div>
+          <div class="host-bot-field" style="margin-top:8px">
+            <label>Modificadores</label>
+            <div class="lobby-modifiers" id="lobby-modifiers-list"></div>
+          </div>
+          <h3 style="margin-top:14px">🤖 Bots</h3>
+          <div class="host-bot-row">
+            <div class="host-bot-field">
+              <label for="bot-difficulty-select">Dificuldade</label>
+              <select id="bot-difficulty-select">
+                <option value="easy">Fácil</option>
+                <option value="normal" selected>Normal</option>
+                <option value="hard">Difícil</option>
+              </select>
+            </div>
+            <div class="host-bot-field">
+              <label for="bot-count-input">Qtd. bots</label>
+              <input type="number" id="bot-count-input" min="1" max="1" value="1">
+            </div>
+            <button class="bot-btn" id="add-bots-btn" type="button">Adicionar bots</button>
+            <button class="bot-btn" id="set-bot-difficulty-btn" type="button">Aplicar aos bots</button>
+            <button class="bot-btn danger" id="remove-bots-btn" type="button">Remover bots</button>
+          </div>
+          <div class="host-bot-row">
+            <label class="creator-spectator-label" for="creator-spectator-toggle">
+              <input type="checkbox" id="creator-spectator-toggle">
+              👁️ Assistir sem jogar (fico como espectador)
+            </label>
+          </div>
+          <div id="bot-action-status"></div>
+          <div id="lobby-config-status"></div>
         </div>
-        <button class="bot-btn" id="add-bots-btn" type="button">Adicionar bots</button>
-        <button class="bot-btn" id="set-bot-difficulty-btn" type="button">Aplicar aos bots</button>
-        <button class="bot-btn danger" id="remove-bots-btn" type="button">Remover bots</button>
-      </div>
-      <div class="host-bot-row">
-        <label class="creator-spectator-label" for="creator-spectator-toggle">
-          <input type="checkbox" id="creator-spectator-toggle">
-          👁️ Assistir sem jogar (fico como espectador)
-        </label>
-      </div>
-      <div id="bot-action-status"></div>
+        <div class="lobby-guest-hint" id="lobby-guest-hint">Apenas o criador da sala pode configurar vagas, mods e bots.</div>
+      </section>
     </div>
     <p>Mínimo de 2 jogadores para começar</p>
     <button class="start-btn" id="start-game-btn" style="display:none" type="button">Começar jogo</button>
@@ -1203,6 +1269,68 @@ body::before {
         function clearSession() { localStorage.removeItem(SESSION_KEY); console.log('Sessão limpa'); }
 
         const BOT_DIFFICULTY_LABELS = { easy: 'Fácil', normal: 'Normal', hard: 'Difícil' };
+        let lobbyModifierCatalog = [];
+        let lobbySelectedModifiers = [];
+
+        function renderLobbyModifiers() {
+            const list = document.getElementById('lobby-modifiers-list');
+            if (!list) return;
+            list.innerHTML = '';
+            lobbyModifierCatalog.forEach(mod => {
+                const label = document.createElement('label');
+                label.className = 'lobby-modifier-label';
+                label.title = mod.description || '';
+                const checkbox = document.createElement('input');
+                checkbox.type = 'checkbox';
+                checkbox.value = mod.id;
+                checkbox.checked = lobbySelectedModifiers.includes(mod.id);
+                label.appendChild(checkbox);
+                const text = document.createElement('span');
+                text.textContent = `${mod.icon || ''} ${mod.name}`.trim();
+                label.appendChild(text);
+                list.appendChild(label);
+            });
+        }
+
+        function loadLobbyModifiers() {
+            fetch('/api/modifiers')
+                .then(response => response.json())
+                .then(data => {
+                    lobbyModifierCatalog = Array.isArray(data.modifiers) ? data.modifiers : [];
+                    renderLobbyModifiers();
+                })
+                .catch(() => {});
+        }
+
+        function saveLobbyConfig() {
+            const status = document.getElementById('lobby-config-status');
+            const maxSelect = document.getElementById('lobby-max-players');
+            const modifiers = Array.from(
+                document.querySelectorAll('#lobby-modifiers-list input:checked')
+            ).map(checkbox => checkbox.value);
+            if (status) status.textContent = 'Salvando configs...';
+            fetch(`/api/games/${gameId}/config`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    max_players: parseInt(maxSelect ? maxSelect.value : '6', 10),
+                    modifiers: modifiers
+                })
+            })
+            .then(response => response.json().catch(() => ({})).then(data => ({ code: response.status, data })))
+            .then(({ code, data }) => {
+                if (status) {
+                    status.textContent = data.message || (code >= 400
+                        ? 'Não foi possível salvar as configs.'
+                        : 'Configs salvas!');
+                }
+                applyLobbyPayload(data);
+                checkIfCanStart();
+            })
+            .catch(() => {
+                if (status) status.textContent = 'Erro ao conectar ao servidor.';
+            });
+        }
 
         function updateBotControls(data) {
             if (!data) return;
@@ -1211,6 +1339,8 @@ body::before {
             const select = document.getElementById('bot-difficulty-select');
             const info = document.getElementById('bot-slots-info');
             const toggle = document.getElementById('creator-spectator-toggle');
+            const guestHint = document.getElementById('lobby-guest-hint');
+            const maxSelect = document.getElementById('lobby-max-players');
             const playersList = Array.isArray(data.players) ? data.players : [];
             const players = data.players_count ?? playersList.length;
             const max = data.max_players || 6;
@@ -1227,7 +1357,16 @@ body::before {
                 viewerIsSpectator = data.creator === currentUsername && creatorSpectator;
             }
             if (toggle && hasSpectatorFlag) toggle.checked = creatorSpectator;
-            if (panel) panel.style.display = data.is_creator && !data.started ? 'block' : 'none';
+            const hostControlsVisible = !!(data.is_creator && !data.started);
+            if (panel) panel.style.display = hostControlsVisible ? 'block' : 'none';
+            if (guestHint) guestHint.style.display = hostControlsVisible ? 'none' : 'block';
+            if (maxSelect && Number.isFinite(data.max_players)) {
+                maxSelect.value = String(data.max_players);
+            }
+            if (Array.isArray(data.modifiers)) {
+                lobbySelectedModifiers = data.modifiers.slice();
+                renderLobbyModifiers();
+            }
             if (info) {
                 const spectators = Array.isArray(data.spectators) ? data.spectators.length : 0;
                 info.textContent = `${players}/${max} jogadores · ${slots} vaga(s) livre(s)`
@@ -1436,6 +1575,7 @@ body::before {
 
             saveSession();
             showSessionIndicator();
+            requestChatHistory();
             if (typeof data.spectator === 'boolean') {
                 viewerIsSpectator = data.spectator;
             }
@@ -1465,6 +1605,19 @@ body::before {
                 });
             }
         });
+        // | (Entrou como espectador numa partida já iniciada)
+        socket.on('spectate_success', function(data) {
+            console.log('Modo espectador ativado:', data);
+            viewerIsSpectator = true;
+            saveSession();
+            requestGameState();
+            requestChatHistory();
+            if (data && data.game_started) {
+                gameStarted = true;
+                document.getElementById('waiting-room').style.display = 'none';
+                showCreatorSpectatorView();
+            }
+        });
         // | (Entrou ou Saiu)
         socket.on('player_joined', function(data) {
             console.log('Jogador entrou:', data);
@@ -1472,6 +1625,7 @@ body::before {
             // Se for o próprio jogador
             if (data.username === currentUsername) {
                 saveSession();
+                requestChatHistory();
             }
             
             applyLobbyPayload(data);
@@ -1607,9 +1761,11 @@ body::before {
                 gameStarted = true;
             }
             
-            // Só expulsa se o jogo já começou e o jogador sumiu do estado
-            // (antes do start a lista pode chegar vazia por race com o join)
-            if (currentUsername && gameState.started && !gameState.players[currentUsername]) {
+            // Só expulsa se o jogo já começou e o jogador sumiu do estado.
+            // Espectadores (inclusive o dono) não aparecem em players[] de propósito.
+            const viewingAsSpectator = !!(gameState.is_spectator || viewerIsSpectator);
+            if (currentUsername && gameState.started && !viewingAsSpectator
+                && !gameState.players[currentUsername]) {
                 console.log('Jogador não encontrado no estado do jogo');
                 clearSession();
                 
@@ -2381,7 +2537,7 @@ body::before {
                 spectatorMsg.dataset.view = 'creator';
                 spectatorMsg.innerHTML = `
                     <h2 style="color: #ffd700;">👁️ Você está assistindo</h2>
-                    <p style="font-size: 18px; margin: 20px 0;">Você escolheu acompanhar esta partida como espectador.</p>
+                    <p style="font-size: 18px; margin: 20px 0;">Você está acompanhando esta partida como espectador.</p>
                     <p>Suas cartas não foram distribuídas e você não entra na ordem de turnos.</p>
                     <p style="margin-top: 30px; color: #888;">Acompanhe a batalha e o chat da sala.</p>
                     <button class="start-btn" onclick="window.location.href='/'">🏠 Voltar ao início</button>
@@ -4540,6 +4696,12 @@ body::before {
         }
 
         // Chat System
+        function requestChatHistory() {
+            if (socket && socket.connected) {
+                socket.emit('get_chat_history', { game_id: gameId });
+            }
+        }
+
         function initChat() {
             chatMessagesContainer = document.getElementById('chat-messages');
             chatInput = document.getElementById('chat-input');
@@ -4547,8 +4709,8 @@ body::before {
             
             if (!chatMessagesContainer) return;
             
-            // Carregar histórico do chat
-            socket.emit('get_chat_history', { game_id: gameId });
+            // Carregar histórico ( repetido após entrar/espectar, quando o servidor já nos conhece )
+            requestChatHistory();
             
             // Event listeners
             chatSendBtn.addEventListener('click', sendChatMessage);
@@ -5193,6 +5355,7 @@ body::before {
         document.getElementById('remove-bots-btn').addEventListener('click', function() {
             postBotAction({ action: 'remove' }, 'Removendo bots...');
         });
+        document.getElementById('lobby-save-config-btn').addEventListener('click', saveLobbyConfig);
         // | (Dono assistir sem jogar)
         const creatorSpectatorToggle = document.getElementById('creator-spectator-toggle');
         if (creatorSpectatorToggle) {
@@ -5259,6 +5422,7 @@ body::before {
         // | DOM do Jogo
         document.addEventListener('DOMContentLoaded', function() {
             initChat();
+            loadLobbyModifiers();
 
             const urlParams = new URLSearchParams(window.location.search);
             if (urlParams.get('created') === 'true') {

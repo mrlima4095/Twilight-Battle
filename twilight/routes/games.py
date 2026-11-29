@@ -324,6 +324,61 @@ def set_creator_spectator(game_id):
     return jsonify({'success': True, 'message': message, **payload})
 
 
+@bp.route('/api/games/<game_id>/config', methods=['POST'])
+def update_game_config(game_id):
+    """Dono da sala altera vagas e modificadores antes do início."""
+    game, error = _host_game(game_id)
+    if error:
+        return error
+
+    if getattr(game, 'started', False) or getattr(game, 'finished', False):
+        return jsonify({
+            'success': False,
+            'message': 'Só é possível alterar configs antes do início da partida',
+        }), 400
+
+    data = request.json or {}
+    try:
+        new_max = int(data.get('max_players', game.max_players))
+    except (TypeError, ValueError):
+        return jsonify({'success': False, 'message': 'Limite de jogadores inválido'}), 400
+    if not 2 <= new_max <= 12:
+        return jsonify({
+            'success': False,
+            'message': 'O limite deve estar entre 2 e 12 jogadores',
+        }), 400
+    if new_max < len(game.players):
+        return jsonify({
+            'success': False,
+            'message': 'Remova bots/jogadores antes de reduzir o limite',
+        }), 400
+
+    raw_mods = data.get('modifiers')
+    if raw_mods is None:
+        mods = list(getattr(game, 'modifiers', []) or [])
+    elif isinstance(raw_mods, list):
+        mods = list(dict.fromkeys(str(m).strip() for m in raw_mods if str(m).strip()))
+    else:
+        return jsonify({'success': False, 'message': 'Modificadores inválidos'}), 400
+
+    valid_ids = {m['id'] for m in MODIFIERS if m.get('enabled', True)}
+    unknown = [m for m in mods if m not in valid_ids]
+    if unknown:
+        return jsonify({
+            'success': False,
+            'message': f'Modificador desconhecido: {unknown[0]}',
+        }), 400
+
+    ok, message = game.apply_room_config(max_players=new_max, modifiers=mods)
+    if not ok:
+        return jsonify({'success': False, 'message': message, **lobby_payload(game)}), 400
+
+    message = f'⚙️ Sala configurada: {new_max} jogadores, {len(mods)} mod(s).'
+    broadcast_system_message(game_id, message)
+    payload = emit_lobby_update(game, message)
+    return jsonify({'success': True, 'message': message, **payload})
+
+
 @bp.route('/api/check-start-permission/<game_id>')
 def check_start_permission(game_id):
     username = get_current_user()
