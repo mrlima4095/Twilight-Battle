@@ -111,13 +111,19 @@ def test_pwa_assets_are_served_and_injected_into_pages(app):
     client = app.test_client()
 
     sw = client.get('/sw.js')
+    sw_text = sw.get_data(as_text=True)
     assert sw.status_code == 200
-    assert 'twilight-battle-v1' in sw.get_data(as_text=True)
+    assert 'twilight-battle-v2' in sw_text
     assert sw.headers['Service-Worker-Allowed'] == '/'
+    # Não trava a instalação se um assets for barrado pelo proxy anti-bot.
+    assert 'cache.add(url).catch(() => null)' in sw_text
+    assert "  '/',\n" not in sw_text
 
     manifest = client.get('/static/manifest.webmanifest')
     assert manifest.status_code == 200
     data = manifest.get_json()
+    assert data['id'] == '/'
+    assert data['lang'] == 'pt-BR'
     assert data['display'] == 'standalone'
     sizes = {icon['sizes'] for icon in data['icons']}
     assert {'192x192', '512x512'} <= sizes
@@ -133,6 +139,9 @@ def test_pwa_assets_are_served_and_injected_into_pages(app):
         assert '/static/manifest.webmanifest' in html
         assert 'responsive.css' not in html
         assert html.count('/static/js/twilight-pwa.js') == 1
+        assert '<meta name="mobile-web-app-capable" content="yes">' in html
+        assert '<meta name="apple-mobile-web-app-capable" content="yes">' in html
+        assert '<link rel="apple-touch-icon" href="/static/icons/icon-192.png">' in html
 
 
 def test_spectator_cards_show_real_emoji_instead_of_person():

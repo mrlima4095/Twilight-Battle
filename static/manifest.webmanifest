@@ -1,6 +1,8 @@
 {
+  "id": "/",
   "name": "Twilight Battle",
   "short_name": "Twilight Battle",
+  "lang": "pt-BR",
   "description": "RPG de cartas multiplayer no reino do crepúsculo.",
   "start_url": "/",
   "scope": "/",

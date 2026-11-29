@@ -61,7 +61,13 @@ def _install_pwa_response_headers(app):
             html = response.get_data(as_text=True)
             head = (
                 '<link rel="manifest" href="/static/manifest.webmanifest">'
+                '<meta name="application-name" content="Twilight Battle">'
                 '<meta name="theme-color" content="#0e0b1a">'
+                '<meta name="mobile-web-app-capable" content="yes">'
+                '<meta name="apple-mobile-web-app-capable" content="yes">'
+                '<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">'
+                '<link rel="apple-touch-icon" href="/static/icons/icon-192.png">'
+                '<link rel="icon" type="image/png" sizes="192x192" href="/static/icons/icon-192.png">'
                 '<script src="/static/js/twilight-pwa.js"></script>'
             )
             response.set_data(html.replace('<head>', '<head>' + head, 1))

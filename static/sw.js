@@ -1,7 +1,6 @@
 /* Twilight Battle — service worker (somente assets locais) */
-const CACHE = 'twilight-battle-v1';
+const CACHE = 'twilight-battle-v2';
 const SHELL = [
-  '/',
   '/static/manifest.webmanifest',
   '/static/icons/icon-192.png',
   '/static/icons/icon-512.png',
@@ -12,8 +11,12 @@ const SHELL = [
 ];
 
 self.addEventListener('install', (event) => {
+  // Cada asset é independente: se um proxy anti-bot (Anubis) devolver um
+  // desafio HTML para algum deles, o service worker ainda instala.
   event.waitUntil(
-    caches.open(CACHE).then((cache) => cache.addAll(SHELL)).then(() => self.skipWaiting())
+    caches.open(CACHE)
+      .then((cache) => Promise.all(SHELL.map((url) => cache.add(url).catch(() => null))))
+      .then(() => self.skipWaiting())
   );
 });
 
@@ -37,7 +40,7 @@ self.addEventListener('fetch', (event) => {
 
   event.respondWith(
     caches.match(request).then((cached) => cached || fetch(request).then((response) => {
-      if (response && response.status === 200 && response.type === 'basic') {
+      if (response && response.ok && response.type === 'basic') {
         const copy = response.clone();
         caches.open(CACHE).then((cache) => cache.put(request, copy));
       }
