@@ -129,6 +129,15 @@ def test_pwa_assets_are_served_and_injected_into_pages(app):
     assert css.status_code == 200
 
 
+def test_spectator_cards_show_real_emoji_instead_of_person():
+    html = (ROOT / 'templates' / 'game' / 'spectate.html').read_text()
+    assert '👤' not in html
+    assert 'function getSpectatorCardEmoji(card)' in html
+    assert '${getSpectatorCardEmoji(card)}' in html
+    assert 'card.is_disguised' not in html
+    assert 'friendlyType(card.type)' in html
+
+
 def test_chat_is_fixed_bar_when_minimized_and_centered_when_open():
     for name in ('game', 'spectate'):
         html = (ROOT / 'templates' / 'game' / f'{name}.html').read_text()

@@ -660,10 +660,14 @@ body { padding: 0; }
             slot.className = `base-slot ${type} ${card ? 'has-card' : ''}`;
 
             if (card) {
-                // No campo fica só o ícone e a vida; o resto aparece no hover/clique.
+                // Mesmo ícone da partida; nome/equipamentos resumidos e detalhes no hover/clique.
+                const shortName = (card.name || '').split(/[\s\-–—]/)[0].substring(0, 8);
+                const equippedCount = Array.isArray(card.equipped_items) ? card.equipped_items.length : 0;
                 slot.innerHTML = `
-                    <div class="slot-emoji">${getTypeIcon(card.type)}</div>
+                    <div class="slot-emoji">${getSpectatorCardEmoji(card)}</div>
+                    ${shortName && !card.fog ? `<div class="card-name" title="${escapeHtml(card.name || '')}">${escapeHtml(shortName)}</div>` : ''}
                     ${card.life != null ? `<div class="slot-life">❤️ ${escapeHtml(card.life)}</div>` : ''}
+                    ${equippedCount ? `<div class="equipped-items">⚔️ ${equippedCount}</div>` : ''}
                     <div class="card-tooltip">${cardTooltipHtml(card)}</div>
                 `;
                 slot.addEventListener('click', function(e) {
@@ -686,19 +690,49 @@ body { padding: 0; }
             });
         });
         
-        function getTypeIcon(type) {
-            const icons = {
-                'creature': '👤',
-                'weapon': '⚔️',
-                'armor': '🛡️',
-                'talisman': '🔮',
-                'spell': '✨',
-                'rune': '🔷',
-                'oracle': '👁️',
-                'ritual': '📿',
-                'trap': '⚠️'
-            };
-            return icons[type] || '📦';
+        // Mesmo mapeamento do jogo, mas sem usar `is_disguised` para revelar armadilhas.
+        function getSpectatorCardEmoji(card) {
+            if (!card) return '📦';
+            if (card.fog || card.id === 'fog' || card.name === '???') return '🌫️';
+            const id = (card.id || '').toLowerCase();
+            const name = (card.name || '').toLowerCase();
+            const key = id + ' ' + name;
+
+            if (/drag[aã]o|dragon/.test(key)) return '🐉';
+            if (/zumbi|zombie/.test(key)) return '🧟';
+            if (/vampiro|vampire/.test(key)) return '🧛';
+            if (/elfo|elf/.test(key)) return '🧝';
+            if (/orc/.test(key)) return '👹';
+            if (/mago negro|mago_negro|rei mago|rei_mago|mago|mage|wizard/.test(key)) return '🧙';
+            if (/centauro|centaur/.test(key)) return '🐴';
+            if (/ninfa|nymph|fada|fairy/.test(key)) return '🧚';
+            if (/f[eê]nix|phoenix/.test(key)) return '🔥';
+            if (/leviat[aã]|leviathan/.test(key)) return '🐋';
+            if (/medusa|gorgon/.test(key)) return '🐍';
+            if (/ap[oó]fis|apophis|caos/.test(key)) return '🌑';
+            if (/profeta|prophet/.test(key)) return '🔮';
+            if (/or[aá]culo|oracle/.test(key)) return '👁️';
+            if (/lobo|lobisomem|werewolf|wolf/.test(key)) return '🐺';
+            if (/manto|eclipse/.test(key)) return '🌑';
+            if (/peitoral|carvalho|armadura/.test(key)) return '🛡️';
+            if (/cal[cç]as|marcha/.test(key)) return '👖';
+            if (/botas|andarilho/.test(key)) return '👢';
+            if (/clareira|julgamento|selo|eco|grim[oó]rio/.test(key)) return '✨';
+            if (/goblin/.test(key)) return '👺';
+            if (/gigante|giant|troll/.test(key)) return '🗿';
+            if (/anjo|angel/.test(key)) return '😇';
+            if (/dem[oô]nio|demon/.test(key)) return '😈';
+            if (/esqueleto|skeleton/.test(key)) return '💀';
+
+            if (card.type === 'trap') return '🕳️';
+            if (card.type === 'weapon' || /espada|blade|l[aâ]mina|sword/.test(key)) return '⚔️';
+            if (card.type === 'armor' || /capacete|armadura|helmet|boots|botas/.test(key)) return '🛡️';
+            if (card.type === 'spell' || /feiti[cç]o|spell|cura/.test(key)) return '✨';
+            if (card.type === 'talisman' || /talism[aã]/.test(key)) return '🔮';
+            if (card.type === 'rune' || id === 'runa' || /runa/.test(key)) return '🔷';
+            if (card.type === 'ritual') return '📿';
+            if (card.type === 'oracle') return '👁️';
+            return '🃏';
         }
         
         function showDeckInfo() {
@@ -759,7 +793,7 @@ body { padding: 0; }
             const traps = data.cards.filter(c => c.type === 'trap');
             
             if (creatures.length > 0) {
-                html += '<h3 style="color: #ff6b6b; margin: 15px 0 5px;">👤 Criaturas</h3>';
+                html += '<h3 style="color: #ff6b6b; margin: 15px 0 5px;">🃏 Criaturas</h3>';
                 creatures.forEach(card => {
                     html += createGraveyardCardHTML(card);
                 });
@@ -823,14 +857,7 @@ body { padding: 0; }
         }
         
         function createGraveyardCardHTML(card) {
-            let icon = '📦';
-            if (card.type === 'creature') icon = '👤';
-            else if (card.type === 'spell') icon = '✨';
-            else if (card.type === 'weapon') icon = '⚔️';
-            else if (card.type === 'armor') icon = '🛡️';
-            else if (card.type === 'rune' || card.id === 'runa') icon = '🔷';
-            else if (card.type === 'talisman') icon = '🔮';
-            else if (card.type === 'trap') icon = '⚠️';
+            const icon = getSpectatorCardEmoji(card);
             
             return `
                 <div style="padding: 15px; margin: 10px 0; background: rgba(255, 215, 0, 0.1); border: 2px solid #ffd700; border-radius: 10px;">
@@ -839,7 +866,7 @@ body { padding: 0; }
                             <span style="font-size: 24px;">${icon}</span>
                             <div>
                                 <strong style="color: #ffd700; font-size: 16px;">${escapeHtml(card.name)}</strong>
-                                <span style="color: #a8a8a8; margin-left: 10px; font-size: 12px;">${escapeHtml(card.type)}</span>
+                                <span style="color: #a8a8a8; margin-left: 10px; font-size: 12px;">${escapeHtml(friendlyType(card.type))}</span>
                             </div>
                         </div>
                         <div>
