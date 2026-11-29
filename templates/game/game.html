@@ -72,6 +72,20 @@ body::before {
   padding: 14px 14px calc(24px + var(--safe-bottom));
   min-height: 100vh;
 }
+/* No toque, segurar/arrastar cartas não pode selecionar texto do tabuleiro. */
+.game-container, .game-container * {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+.game-container input,
+.game-container textarea,
+.game-container .chat-messages,
+.game-container .card-tooltip {
+  -webkit-user-select: text;
+  user-select: text;
+  -webkit-touch-callout: default;
+}
 
 /* ── Header HUD ── */
 .game-header {
@@ -6822,7 +6836,7 @@ body::before {
                 { id: 'welcome', title: 'Bem-vindo ao treino', body: 'Você joga contra o Mentor (fácil). Compre, jogue criaturas no ataque e passe o turno. As dicas acompanham a partida.' },
                 { id: 'draw', title: 'Compre cartas', body: 'Clique no monte (📚) para comprar 1 carta por turno. Mais opções = mais jogo.' },
                 { id: 'play_attack', title: 'Bases de ataque', body: 'Arraste criaturas da mão para o ATAQUE (ou clique e escolha o destino). Elas somam poder quando você ataca.' },
-                { id: 'swap_drag', title: 'Trocar por arraste', body: 'Arraste uma carta que já está em campo para outra base sua. Não há botão de modo troca; é 1 troca por turno (botas do jogador deixam grátis).' },
+                { id: 'swap_drag', title: 'Trocar por arraste', body: 'Arraste uma carta que já está em campo para outra base sua. Não há botão de modo troca: troque quantas vezes quiser no mesmo turno, sem gastar ação.' },
                 { id: 'dice', title: 'Dados no combate', body: 'Bases completas rolam dados: ataque 1 = 50%, 2 = 75%, 3-5 = 100%, 6 = 150%; defesa 1 = 0%, 2-3 = 25%, 4-5 = 50%, 6 = 100% do dano total.' },
                 { id: 'defense_traps', title: 'Defesa e armadilhas', body: 'Na defesa cabem criaturas e armadilhas. Armadilhas ficam disfarçadas para o inimigo.' },
                 { id: 'equip', title: 'Dois jeitos de equipar', body: 'Equipar na criatura não gasta o play. Slot do jogador (arma/botas/etc.) gasta o play e ativa efeitos de personagem.' },

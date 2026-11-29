@@ -383,6 +383,11 @@ def test_descricoes_das_mecanicas_estao_atualizadas():
     assert "id: 'swap_drag'" in game_html
     assert "id: 'dice'" in game_html
 
+    assert 'quantas vezes quiser no mesmo turno' in help_html
+    assert 'Ilimitada (sem custo de ação)' in rules_html
+    assert 'quantas vezes quiser no mesmo turno' in ai_py
+    assert 'quantas vezes quiser no mesmo turno' in game_html
+
 
 def test_cartas_tem_arte_svg_com_fallback_para_emoji():
     card_ids = (
@@ -420,6 +425,44 @@ def test_cartas_tem_arte_svg_com_fallback_para_emoji():
         assert f"'{card_id}'" in game
         assert f"'{card_id}'" in spectate
         assert f"'/static/cards/{card_id}.svg'" in sw
+
+
+def test_trocas_de_posicao_sao_ilimitadas_no_mesmo_turno():
+    game = Game('TSW', 'alice')
+    game.add_player('s1', 'alice')
+    game.add_player('s2', 'bob')
+    game.started = True
+    game.current_turn = 'alice'
+    game.turn_actions_used = {'alice': {}, 'bob': {}}
+
+    atk = dict(CARDS['elfo'])
+    atk['instance_id'] = 'atk1'
+    dfn = dict(CARDS['orc'])
+    dfn['instance_id'] = 'dfn1'
+    player = game.player_data['alice']
+    player['attack_bases'][0] = atk
+    player['defense_bases'][0] = dfn
+
+    for i in range(5):
+        result = game.swap_positions('alice', 'attack', 0, 'defense', 0)
+        assert result['success'] is True
+        esperado = 'dfn1' if i % 2 == 0 else 'atk1'
+        assert player['attack_bases'][0]['instance_id'] == esperado
+
+    assert 'swap' not in game.get_max_actions('alice')
+    assert game.turn_actions_used['alice'].get('swap', 0) == 0
+    assert player['free_swap_used'] is False
+
+
+def test_tabuleiro_bloqueia_selecao_de_texto_no_toque():
+    for name in ('game', 'spectate'):
+        html = (ROOT / 'templates' / 'game' / f'{name}.html').read_text()
+        assert '.game-container, .game-container * {' in html
+        assert '-webkit-user-select: none;' in html
+        assert 'user-select: none;' in html
+        assert '-webkit-touch-callout: none;' in html
+        assert '.game-container .chat-messages' in html
+        assert 'user-select: text;' in html
 
 
 def test_area_dos_oponentes_e_mais_cheia():

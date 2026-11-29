@@ -780,7 +780,6 @@ class Game:
             'play': 2 if has_sabedoria else 1,
             'draw': 1,
             'attack': 1,
-            'swap': 1,
             'spell': 1,
             'ritual': 1,
             'block': 1,
@@ -2314,15 +2313,8 @@ class Game:
         self._last_day_effects_signature = self._day_effects_signature()
 
     def swap_positions(self, username, pos1_type, pos1_index, pos2_type, pos2_index):
-        """Troca duas cartas de posição"""
+        """Troca duas cartas de posição. Sem limite de usos no mesmo turno."""
         player = self.player_data[username]
-        free_swap = False
-        boots = (player.get('equipment') or {}).get('boots')
-        if boots and boots.get('ability') == 'free_swap' and not player.get('free_swap_used'):
-            free_swap = True
-        elif not self.can_act(username, 'swap'):
-            return {'success': False, 'message': 'Você já realizou uma troca neste turno'}
-        
         positions = {
             'attack': player['attack_bases'],
             'defense': player['defense_bases']
@@ -2343,18 +2335,11 @@ class Game:
         positions[pos1_type][pos1_index] = card2
         positions[pos2_type][pos2_index] = card1
         
-        if free_swap:
-            player['free_swap_used'] = True
-            msg = 'Cartas trocadas (Botas do Andarilho — troca grátis)!'
-        else:
-            self.use_action(username, 'swap')
-            msg = 'Cartas trocadas com sucesso'
-        
         return {
             'success': True,
             'swapped': True,
-            'free_swap': free_swap,
-            'message': msg
+            'free_swap': False,
+            'message': 'Cartas trocadas com sucesso'
         }
     
     def get_weapon_attack_value(self, player, weapon):

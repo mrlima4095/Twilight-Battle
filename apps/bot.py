@@ -331,6 +331,8 @@ class Strategy:
             return 2 if has_sabedoria(me_data, hand) else 1
         if bucket == "equip_item":
             return 8  # motor não limita; cap anti-loop
+        if bucket == "swap":
+            return 8  # trocas ilimitadas no turno; cap anti-loop
         if bucket == "end_turn":
             return 1
         return 1

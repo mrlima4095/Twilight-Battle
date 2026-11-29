@@ -83,6 +83,20 @@ body { padding: 0; }
   max-width: 1280px; margin: 0 auto;
   padding: 14px 14px 40px; min-height: 100vh;
 }
+/* Mesma proteção do jogo: arrastar/segurar não seleciona texto no celular. */
+.game-container, .game-container * {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+.game-container input,
+.game-container textarea,
+.game-container .chat-messages,
+.game-container .card-tooltip {
+  -webkit-user-select: text;
+  user-select: text;
+  -webkit-touch-callout: default;
+}
 .game-header {
   display: flex; align-items: center; align-content: center; justify-content: space-between;
   flex-wrap: nowrap; gap: 6px; flex-shrink: 0;

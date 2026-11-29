@@ -77,7 +77,7 @@ TUTORIAL_TIPS = [
     {
         "id": "swap_drag",
         "title": "Trocar por arraste",
-        "body": "Arraste uma carta que já está em campo para outra base sua: ataque ↔ defesa ou entre posições do mesmo tipo. Não tem botão de modo troca; a troca é 1× por turno (botas do jogador deixam grátis).",
+        "body": "Arraste uma carta que já está em campo para outra base sua: ataque ↔ defesa ou entre posições do mesmo tipo. Não tem botão de modo troca e você pode trocar quantas vezes quiser no mesmo turno, sem gastar ação.",
     },
     {
         "id": "dice",
@@ -310,13 +310,6 @@ def _field_creatures(pdata: dict) -> list[tuple[str, int, dict]]:
 
 def _plan_swap(game, bot: str, pdata: dict, attack: list, defense: list) -> Optional[dict]:
     """Coloca a melhor criatura em ataque e protege mago ferido."""
-    boots = (pdata.get("equipment") or {}).get("boots")
-    free_swap = bool(
-        boots and boots.get("ability") == "free_swap" and not pdata.get("free_swap_used")
-    )
-    if not free_swap and not game.can_act(bot, "swap"):
-        return None
-
     def step(src_type, src_i, dst_type, dst_i):
         return {
             "action": "swap_positions",
