@@ -245,6 +245,7 @@ body { padding: 0; }
 }
 .chat-container.is-dragging { opacity: .92; }
 .chat-header {
+  position: relative;
   display: flex; justify-content: space-between; align-items: center;
   padding: 10px 14px; background: rgba(240,193,75,.08);
   border-bottom: 1px solid rgba(255,255,255,.06);
@@ -388,11 +389,28 @@ body { padding: 0; }
   .base-slot .card-tooltip { left: 0; transform: none; max-width: min(260px, calc(100vw - 32px)); }
   .graveyard-info { padding: 10px; gap: 8px; }
   .pile { min-width: 0; padding: 12px 8px; }
+  /* mesmo footer do jogo: barra fixa embaixo, painel cresce para cima */
   .chat-container {
-    right: 8px; bottom: calc(8px + env(safe-area-inset-bottom, 0px));
-    width: calc(100vw - 16px); max-height: min(46dvh, 360px);
+    left: 0; right: 0; bottom: 0;
+    width: 100%; max-height: min(62dvh, 520px);
+    border-radius: 18px 18px 0 0; border-bottom: none;
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+    box-shadow: 0 -16px 44px rgba(0,0,0,.6);
+    transition: max-height .26s ease, transform .26s ease;
   }
-  .chat-messages { max-height: min(28dvh, 220px); }
+  .chat-container.chat-footer-collapsed {
+    max-height: calc(64px + env(safe-area-inset-bottom, 0px));
+  }
+  .chat-container.chat-footer-collapsed .chat-header {
+    border-bottom: none; cursor: pointer; touch-action: manipulation;
+  }
+  .chat-header { cursor: pointer; }
+  .chat-header::after {
+    content: ''; position: absolute; top: 7px; left: 50%; width: 38px; height: 4px;
+    border-radius: 999px; background: rgba(255,255,255,.22); transform: translateX(-50%);
+  }
+  .chat-container:not(.chat-footer-collapsed) .chat-header { padding-top: 18px; }
+  .chat-messages { max-height: min(38dvh, 320px); }
   .chat-input { font-size: 16px; }
 }
 @media (max-width: 420px) {
@@ -1024,11 +1042,14 @@ body { padding: 0; }
                 toggleSpectatorChatMinimize();
             });
 
+            // No celular a barra sempre começa recolhida como footer.
+            let savedMinimized = false;
             try {
-                if (localStorage.getItem(`chat_minimized_${gameId}`) === 'true') {
-                    toggleSpectatorChatMinimize();
-                }
+                savedMinimized = localStorage.getItem(`chat_minimized_${gameId}`) === 'true';
             } catch (e) {}
+            if (savedMinimized || window.matchMedia('(max-width: 768px)').matches) {
+                if (!isChatMinimized) toggleSpectatorChatMinimize();
+            }
 
             initSpectatorChatDrag();
             requestChatHistory();
@@ -1072,13 +1093,16 @@ body { padding: 0; }
 
             try {
                 const saved = JSON.parse(localStorage.getItem(posKey) || 'null');
-                if (saved && Number.isFinite(saved.x) && Number.isFinite(saved.y)) {
+                if (saved && Number.isFinite(saved.x) && Number.isFinite(saved.y)
+                    && !window.matchMedia('(max-width: 768px)').matches) {
                     requestAnimationFrame(() => setPosition(saved.x, saved.y));
                 }
             } catch (e) {}
 
             header.addEventListener('pointerdown', function(e) {
                 if (e.target.closest('#chat-minimize-btn')) return;
+                // No celular a barra é o footer fixo: arrastar não faz sentido.
+                if (window.matchMedia('(max-width: 768px)').matches) return;
                 if (e.pointerType === 'mouse' && e.button !== 0) return;
                 const rect = chatContainer.getBoundingClientRect();
                 chatSuppressClick = false;
@@ -1132,7 +1156,7 @@ body { padding: 0; }
             messages.style.display = isChatMinimized ? 'none' : 'flex';
             inputArea.style.display = isChatMinimized ? 'none' : 'flex';
             btn.textContent = isChatMinimized ? '+' : '−';
-            chatContainer.classList.toggle('is-minimized', isChatMinimized);
+            chatContainer.classList.toggle('chat-footer-collapsed', isChatMinimized);
             try { localStorage.setItem(`chat_minimized_${gameId}`, String(isChatMinimized)); } catch (e) {}
             if (!isChatMinimized) {
                 chatUnread = 0;

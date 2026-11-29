@@ -163,7 +163,10 @@ def test_chat_is_draggable_overlay_again():
         assert 'chat_pos_${gameId}' in html
         assert 'pointerdown' in html
         assert 'initChatDrag' in html or 'initSpectatorChatDrag' in html
-        assert '.chat-container.is-minimized' not in html
+        assert 'matchMedia(\'(max-width: 768px)\').matches' in html
+        assert '.chat-container.chat-footer-collapsed' in html
+        assert 'chatContainer.classList.toggle(\'chat-footer-collapsed\', isChatMinimized)' in html
+        assert 'window.matchMedia(\'(max-width: 768px)\').matches) {\n                if (!isChatMinimized)' in html
         assert 'transform: translate(-50%, -50%);' not in html
 
 
@@ -326,7 +329,8 @@ def test_mobile_layout_reserves_space_and_compacts_cards():
     for name in ('game', 'spectate'):
         html = (ROOT / 'templates' / 'game' / f'{name}.html').read_text()
         assert 'calc(76px + ' in html
-        assert 'max-height: min(46dvh, 360px);' in html
+        assert 'max-height: min(62dvh, 520px);' in html
+        assert 'max-height: calc(64px + env(safe-area-inset-bottom, 0px));' in html
         assert 'font-size: 16px;' in html
         assert 'grid-template-columns: 1fr;' in html
 

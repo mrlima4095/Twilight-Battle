@@ -636,6 +636,7 @@ body::before {
 }
 .chat-container.is-dragging { opacity: .92; box-shadow: 0 26px 60px rgba(0,0,0,.65); }
 .chat-header {
+  position: relative;
   display: flex; justify-content: space-between; align-items: center;
   padding: 10px 14px; background: rgba(240,193,75,.08);
   border-bottom: 1px solid rgba(255,255,255,.06);
@@ -1031,12 +1032,30 @@ body::before {
   .action-buttons { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; padding: 6px; }
   .action-buttons .action-btn { min-height: 44px; }
   #turn-timer { min-width: 64px; padding: 6px 10px; font-size: .76rem; }
+  /* No celular o chat é um footer: barra sempre visível embaixo; ao abrir,
+     o painel cresce para cima com o histórico e o campo de envio. */
   .chat-container {
-    right: 8px; bottom: calc(8px + var(--safe-bottom));
-    width: calc(100vw - 16px); max-height: min(46dvh, 360px);
+    left: 0; right: 0; bottom: 0;
+    width: 100%; max-height: min(62dvh, 520px);
+    border-radius: 18px 18px 0 0; border-bottom: none;
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+    box-shadow: 0 -16px 44px rgba(0,0,0,.6);
+    transition: max-height .26s ease, transform .26s ease;
   }
-  .chat-messages { max-height: min(28dvh, 220px); }
+  .chat-container.chat-footer-collapsed {
+    max-height: calc(64px + env(safe-area-inset-bottom, 0px));
+  }
+  .chat-container.chat-footer-collapsed .chat-header {
+    border-bottom: none; cursor: pointer; touch-action: manipulation;
+  }
+  .chat-header::after {
+    content: ''; position: absolute; top: 7px; left: 50%; width: 38px; height: 4px;
+    border-radius: 999px; background: rgba(255,255,255,.22); transform: translateX(-50%);
+  }
+  .chat-container:not(.chat-footer-collapsed) .chat-header { padding-top: 18px; }
+  .chat-messages { max-height: min(38dvh, 320px); }
   .chat-input { font-size: 16px; }
+  .game-container { padding-bottom: calc(84px + var(--safe-bottom)); }
   #spectator-message.waiting-room { width: 100%; margin: 8px 0; padding: 14px; }
 }
 @media (max-width: 420px) {
@@ -5151,10 +5170,11 @@ body::before {
                 toggleChatMinimize();
             });
             
-            // Verificar estado salvo do chat
+            // Verificar estado salvo do chat. No celular a barra sempre começa
+            // recolhida como footer; o toque nela é que expande o painel.
             const savedState = localStorage.getItem(`chat_minimized_${gameId}`);
-            if (savedState === 'true') {
-                toggleChatMinimize();
+            if (savedState === 'true' || window.matchMedia('(max-width: 768px)').matches) {
+                if (!isChatMinimized) toggleChatMinimize();
             }
 
             initChatDrag();
@@ -5203,13 +5223,16 @@ body::before {
 
             try {
                 const saved = JSON.parse(localStorage.getItem(posKey) || 'null');
-                if (saved && Number.isFinite(saved.x) && Number.isFinite(saved.y)) {
+                if (saved && Number.isFinite(saved.x) && Number.isFinite(saved.y)
+                    && !window.matchMedia('(max-width: 768px)').matches) {
                     requestAnimationFrame(() => setPosition(saved.x, saved.y));
                 }
             } catch (e) {}
 
             header.addEventListener('pointerdown', function(e) {
                 if (e.target.closest('#chat-minimize-btn')) return;
+                // No celular a barra é o footer fixo: arrastar não faz sentido.
+                if (window.matchMedia('(max-width: 768px)').matches) return;
                 if (e.pointerType === 'mouse' && e.button !== 0) return;
 
                 const rect = chat.getBoundingClientRect();
@@ -5272,6 +5295,9 @@ body::before {
             const minimizeBtn = document.getElementById('chat-minimize-btn');
             
             isChatMinimized = !isChatMinimized;
+            // No mobile a classe de footer controla a altura; no desktop mantém
+            // apenas o comportamento antigo de esconder os filhos.
+            chatContainer.classList.toggle('chat-footer-collapsed', isChatMinimized);
             
             if (isChatMinimized) {
                 chatMessages.style.display = 'none';
