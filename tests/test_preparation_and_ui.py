@@ -113,7 +113,7 @@ def test_pwa_assets_are_served_and_injected_into_pages(app):
     sw = client.get('/sw.js')
     sw_text = sw.get_data(as_text=True)
     assert sw.status_code == 200
-    assert 'twilight-battle-v5' in sw_text
+    assert 'twilight-battle-v6' in sw_text
     assert sw.headers['Service-Worker-Allowed'] == '/'
     # Não trava a instalação se um assets for barrado pelo proxy anti-bot.
     assert 'cache.add(url).catch(() => null)' in sw_text
@@ -136,9 +136,9 @@ def test_pwa_assets_are_served_and_injected_into_pages(app):
 
     for card_id in ('elfo', 'dragao', 'fenix', 'katana',
                     'capacete_sentinela', 'talisma_imortalidade'):
-        response = client.get(f'/static/cards/{card_id}.svg')
+        response = client.get(f'/static/cards/{card_id}.jpg')
         assert response.status_code == 200
-        assert response.content_type.startswith('image/svg+xml')
+        assert response.content_type.startswith('image/jpeg')
 
     for path in ('/', '/rules', '/help', '/lore', '/login'):
         html = client.get(path).get_data(as_text=True)
@@ -389,19 +389,19 @@ def test_descricoes_das_mecanicas_estao_atualizadas():
     assert 'quantas vezes quiser no mesmo turno' in game_html
 
 
-def test_cartas_tem_arte_svg_com_fallback_para_emoji():
+def test_cartas_tem_arte_jpg_com_fallback_para_emoji():
     card_ids = (
         'elfo', 'dragao', 'fenix', 'katana',
         'capacete_sentinela', 'talisma_imortalidade',
     )
     cards_dir = ROOT / 'static' / 'cards'
     for card_id in card_ids:
-        svg = cards_dir / f'{card_id}.svg'
-        assert svg.exists(), f'falta arte: {svg}'
-        content = svg.read_text()
-        assert '<svg' in content and 'viewBox="0 0 512 512"' in content
-        assert '<linearGradient' in content or '<radialGradient' in content
-        assert '<feTurbulence' in content
+        jpg = cards_dir / f'{card_id}.jpg'
+        assert jpg.exists(), f'falta arte: {jpg}'
+        content = jpg.read_bytes()
+        assert content[:3] == b'\xff\xd8\xff'
+        assert len(content) > 20_000
+        assert not (cards_dir / f'{card_id}.svg').exists()
 
     game = (ROOT / 'templates' / 'game' / 'game.html').read_text()
     spectate = (ROOT / 'templates' / 'game' / 'spectate.html').read_text()
@@ -419,12 +419,12 @@ def test_cartas_tem_arte_svg_com_fallback_para_emoji():
     # O espectador nunca revela arte de carta ainda coberta pela névoa.
     assert "card.name === '???' || !SPECTATOR_CARD_ART_IDS.has(id)" in spectate
 
-    assert 'src="/static/cards/${id}.svg"' in game
-    assert 'src="/static/cards/${id}.svg"' in spectate
+    assert 'src="/static/cards/${id}.jpg"' in game
+    assert 'src="/static/cards/${id}.jpg"' in spectate
     for card_id in card_ids:
         assert f"'{card_id}'" in game
         assert f"'{card_id}'" in spectate
-        assert f"'/static/cards/{card_id}.svg'" in sw
+        assert f"'/static/cards/{card_id}.jpg'" in sw
 
 
 def test_trocas_de_posicao_sao_ilimitadas_no_mesmo_turno():

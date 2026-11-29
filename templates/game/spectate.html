@@ -906,7 +906,7 @@ body { padding: 0; }
             if (!card || card.fog || card.name === '???' || !SPECTATOR_CARD_ART_IDS.has(id)) {
                 return `<span class="card-art-fallback">${emoji}</span>`;
             }
-            return `<img class="card-art" src="/static/cards/${id}.svg" alt="" loading="lazy" `
+            return `<img class="card-art" src="/static/cards/${id}.jpg" alt="" loading="lazy" `
                  + `onerror="this.style.display='none';this.nextElementSibling.hidden=false">`
                  + `<span class="card-art-fallback" hidden>${emoji}</span>`;
         }
