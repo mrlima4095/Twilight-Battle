@@ -178,11 +178,14 @@ def test_card_interactions_have_safe_fallbacks():
 
 def test_repeated_play_and_draw_errors_are_toasts():
     html = (ROOT / 'templates' / 'game' / 'game.html').read_text()
-    assert 'function showActionToast(message)' in html
+    assert 'function showActionToast(message, icon)' in html
     assert "position: 'top-end'" in html
     assert 'timerProgressBar: true' in html
     assert "/já (jogou|comprou)/i.test(message)" in html
-    assert 'showActionToast(message);\n                return;' in html
+    assert "/só pode ser usada por/i.test(message)" in html
+    assert "/já tem um item no slot/i.test(message)" in html
+    assert "/slot de .* já está ocupado/i.test(message)" in html
+    assert "showActionToast(message, 'warning');\n                return;" in html
 
 
 def test_armor_durability_labels_are_accurate():

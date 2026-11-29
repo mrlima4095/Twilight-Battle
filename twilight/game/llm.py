@@ -229,6 +229,8 @@ def call_llm(provider: dict, model: str, messages: list[dict]) -> dict:
             'system': system,
             'messages': conversation,
             'tools': anthropic_tools(),
+            # Obriga o Claude a usar uma ferramenta em vez de responder só texto.
+            'tool_choice': {'type': 'any'},
         }
         url = normalize_base_url(str(provider.get('base_url') or ''), kind) + '/messages'
         data = _request(url, payload, _auth_headers(provider, kind))
@@ -253,7 +255,8 @@ def call_llm(provider: dict, model: str, messages: list[dict]) -> dict:
         'model': model,
         'messages': messages,
         'tools': GAME_TOOLS,
-        'tool_choice': 'auto',
+        # "required" impede o modelo de responder só com texto e não jogar.
+        'tool_choice': 'required',
         'temperature': 0.7,
     }
     url = normalize_base_url(str(provider.get('base_url') or ''), kind) + '/chat/completions'
@@ -378,48 +381,45 @@ def build_game_context(game, bot: str) -> dict:
 
 SYSTEM_PROMPT = (
     'Você é um jogador experiente de Twilight Battle e está jogando o turno de um bot. '
-    'Use as ferramentas disponíveis para agir. Respeite os limites: no máximo 1 compra, '
-    '1 carta jogada, 1 ataque, 1 feitiço e 1 ritual por turno (alguns efeitos permitem mais). '
+    'SEMPRE chame pelo menos uma ferramenta: nunca responda apenas com texto. '
+    'A última ferramenta do turno DEVE ser end_turn, para encerrar a jogada. '
+    'Respeite os limites: no máximo 1 compra, 1 carta jogada, 1 ataque, 1 feitiço e 1 ritual '
+    'por turno (alguns efeitos permitem mais). '
     'Analise vida, cartas em campo, dia/noite, modificadores, talismãs e runas antes de decidir. '
-    'Use os instance_id exatos que aparecem no estado. Chame end_turn por último.'
+    'Use os instance_id exatos que aparecem no estado (o nome da carta também é aceito).'
 )
 
 
 def plan_with_llm(game, bot: str, provider: dict, model: str) -> list[dict[str, Any]]:
     """Pergunta ao modelo como jogar e devolve ações no formato do motor."""
     context = build_game_context(game, bot)
-    answer = call_llm(provider, model, [
+    state_prompt = json.dumps(context, ensure_ascii=False)
+    messages = [
         {'role': 'system', 'content': SYSTEM_PROMPT},
-        {'role': 'user', 'content': json.dumps(context, ensure_ascii=False)},
-    ])
-    return sanitize_steps(game, bot, answer.get('tool_calls') or [])
+        {'role': 'user', 'content': state_prompt},
+    ]
+    answer = call_llm(provider, model, messages)
+    calls = answer.get('tool_calls') or []
+    if not calls:
+        # Alguns provedores ignoram tool_choice=required. Insiste uma vez antes
+        # de desistir (o chamador então usa a IA local em vez de ficar parado).
+        messages = messages + [
+            {'role': 'assistant', 'content': answer.get('text') or 'Entendido.'},
+            {'role': 'user', 'content': (
+                'VOCÊ NÃO CHAMOU NENHUMA FERRAMENTA. Chame ao menos uma tool agora '
+                'e termine o turno com end_turn. Não responda apenas com texto.'
+            )},
+        ]
+        answer = call_llm(provider, model, messages)
+        calls = answer.get('tool_calls') or []
+    if not calls:
+        raise LLMError('O provedor não chamou nenhuma ferramenta')
+    return sanitize_steps(game, bot, calls)
 
 
 def sanitize_steps(game, bot: str, calls: list[dict]) -> list[dict[str, Any]]:
-    """Filtra alucinações: só ações válidas para o estado atual do bot."""
+    """Filtra alucinações e resolve ids/nomes para instance_ids válidos."""
     pdata = game.player_data.get(bot) or {}
-    hand_ids = {c.get('instance_id') for c in (pdata.get('hand') or []) if c}
-    field: dict[str, dict] = {}
-    for base in ('attack_bases', 'defense_bases'):
-        for card in (pdata.get(base) or []):
-            if card and card.get('instance_id'):
-                field[card['instance_id']] = card
-    grave_ids = {
-        c.get('instance_id') for c in (game.graveyard or []) if c and c.get('instance_id')
-    }
-    enemies = {
-        u for u in (game.players or [])
-        if u != bot
-        and not (game.player_data.get(u) or {}).get('dead')
-        and not (game.player_data.get(u) or {}).get('observer')
-        and not (game.player_data.get(u) or {}).get('spectator')
-    }
-    enemy_cards = set()
-    for u in enemies:
-        for base in ('attack_bases', 'defense_bases'):
-            for card in (game.player_data.get(u, {}).get(base) or []):
-                if card and card.get('instance_id'):
-                    enemy_cards.add(card['instance_id'])
 
     def text(params: dict, key: str) -> str | None:
         value = params.get(key)
@@ -432,6 +432,57 @@ def sanitize_steps(game, bot: str, calls: list[dict]) -> list[dict[str, Any]]:
             return None
         return value if 0 <= value < limit else None
 
+    def norm(value) -> str:
+        return ''.join(ch for ch in str(value or '').lower() if ch.isalnum())
+
+    hand_cards = [c for c in (pdata.get('hand') or []) if c]
+    field_cards = [
+        c for base in ('attack_bases', 'defense_bases')
+        for c in (pdata.get(base) or []) if c
+    ]
+    grave_cards = [c for c in (game.graveyard or []) if c]
+
+    enemies = {
+        u for u in (game.players or [])
+        if u != bot
+        and not (game.player_data.get(u) or {}).get('dead')
+        and not (game.player_data.get(u) or {}).get('observer')
+        and not (game.player_data.get(u) or {}).get('spectator')
+    }
+    enemy_rows = [(u, game.player_data.get(u) or {}) for u in enemies]
+    enemy_cards = [
+        c for _u, data in enemy_rows
+        for base in ('attack_bases', 'defense_bases')
+        for c in (data.get(base) or []) if c
+    ]
+
+    def resolve_card(value: str | None, cards: list[dict]) -> str | None:
+        """Aceita instance_id, id da carta ou nome — sempre devolve instance_id."""
+        if not value:
+            return None
+        for card in cards:
+            if card.get('instance_id') == value:
+                return card['instance_id']
+        key = norm(value)
+        for card in cards:
+            if any(norm(card.get(field_name)) == key
+                   for field_name in ('instance_id', 'id', 'name')):
+                return card.get('instance_id')
+        return None
+
+    def resolve_enemy(value: str | None) -> str | None:
+        """Aceita username, nome de exibição ('Bot 1') ou variações do nome."""
+        if not value:
+            return None
+        if value in enemies:
+            return value
+        key = norm(value)
+        for username, data in enemy_rows:
+            if any(norm(candidate) == key
+                   for candidate in (username, data.get('name'))):
+                return username
+        return None
+
     steps: list[dict[str, Any]] = []
     for call in calls[:MAX_TOOL_CALLS]:
         name = str(call.get('name') or '')
@@ -442,17 +493,18 @@ def sanitize_steps(game, bot: str, calls: list[dict]) -> list[dict[str, Any]]:
         if name == 'draw':
             step = {'action': 'draw', 'params': {}}
         elif name == 'play_card':
-            card_id = text(params, 'card_id')
+            card_id = resolve_card(text(params, 'card_id'), hand_cards)
             ptype = params.get('position_type')
             limit = len(pdata.get(f'{ptype}_bases') or []) if ptype in ('attack', 'defense') else 0
             idx = index(params, 'position_index', limit)
-            if card_id in hand_ids and idx is not None:
+            if card_id and idx is not None:
                 step = {'action': 'play_card', 'params': {
                     'card_id': card_id, 'position_type': ptype, 'position_index': idx,
                 }}
         elif name == 'equip_item':
-            item_id, creature_id = text(params, 'item_card_id'), text(params, 'creature_card_id')
-            if item_id in hand_ids and creature_id in field:
+            item_id = resolve_card(text(params, 'item_card_id'), hand_cards)
+            creature_id = resolve_card(text(params, 'creature_card_id'), field_cards)
+            if item_id and creature_id:
                 step = {'action': 'equip_item', 'params': {
                     'item_card_id': item_id, 'creature_card_id': creature_id,
                 }}
@@ -467,42 +519,47 @@ def sanitize_steps(game, bot: str, calls: list[dict]) -> list[dict[str, Any]]:
                     'pos2_type': t2, 'pos2_index': i2,
                 }}
         elif name == 'attack':
-            target = text(params, 'target_id')
-            if target in enemies:
+            target = resolve_enemy(text(params, 'target_id'))
+            if target:
                 step = {'action': 'attack', 'params': {'target_id': target}}
         elif name == 'cast_spell':
             spell_id = text(params, 'spell_id')
             if spell_id:
                 p = {'spell_id': spell_id}
-                for key in ('target_player_id', 'target_card_id'):
-                    value = text(params, key)
-                    if value:
-                        p[key] = value
+                target_player = resolve_enemy(text(params, 'target_player_id'))
+                target_card = resolve_card(
+                    text(params, 'target_card_id'), field_cards + enemy_cards
+                )
+                if target_player:
+                    p['target_player_id'] = target_player
+                if target_card:
+                    p['target_card_id'] = target_card
                 step = {'action': 'cast_spell', 'params': p}
         elif name == 'ritual':
             ritual_id = params.get('ritual_id')
-            target = text(params, 'target_player_id')
-            if ritual_id in ('ritual_157', 'ritual_amor') and target in enemies:
+            target = resolve_enemy(text(params, 'target_player_id'))
+            if ritual_id in ('ritual_157', 'ritual_amor') and target:
                 step = {'action': 'ritual', 'params': {
                     'ritual_id': ritual_id, 'target_player_id': target,
                 }}
         elif name == 'revive':
-            card_id = text(params, 'card_id')
-            if card_id in grave_ids:
+            card_id = resolve_card(text(params, 'card_id'), grave_cards)
+            if card_id:
                 step = {'action': 'revive', 'params': {'card_id': card_id}}
         elif name == 'toggle_time':
             step = {'action': 'toggle_time', 'params': {}}
         elif name == 'call_centaurs':
             step = {'action': 'call_centaurs', 'params': {}}
         elif name == 'prophet_curse':
-            target, card_id = text(params, 'target_player_id'), text(params, 'target_card_id')
-            if target in enemies and card_id in enemy_cards:
+            target = resolve_enemy(text(params, 'target_player_id'))
+            card_id = resolve_card(text(params, 'target_card_id'), enemy_cards)
+            if target and card_id:
                 step = {'action': 'prophet_curse', 'params': {
                     'target_player_id': target, 'target_card_id': card_id,
                 }}
         elif name == 'oracle':
-            target = text(params, 'target_id')
-            if target in enemies:
+            target = resolve_enemy(text(params, 'target_id'))
+            if target:
                 step = {'action': 'oracle', 'params': {'target_id': target}}
         elif name == 'flip_card':
             ptype = params.get('position_type')

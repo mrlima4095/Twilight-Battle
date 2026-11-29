@@ -2439,11 +2439,11 @@ body::before {
             requestGameState();
         });
         // Avisos leves (limite de ações por turno) aparecem como toast, sem bloquear a tela.
-        function showActionToast(message) {
+        function showActionToast(message, icon) {
             Swal.fire({
                 toast: true,
                 position: 'top-end',
-                icon: 'info',
+                icon: icon || 'info',
                 title: message,
                 showConfirmButton: false,
                 timer: 2200,
@@ -2468,8 +2468,17 @@ body::before {
             }
             
             const message = String(data.message || '');
-            if (/já (jogou|comprou)/i.test(message)) {
-                showActionToast(message);
+            // Erros leves de turno/equipamento não devem travar a tela com alert.
+            if (
+                /já (jogou|comprou)/i.test(message)
+                || /só pode ser usada por/i.test(message)
+                || /já tem um item no slot/i.test(message)
+                || /slot de .* já está ocupado/i.test(message)
+                || /item sem slot de equipamento/i.test(message)
+                || /não pode ser equipada em/i.test(message)
+                || /carta não encontrada na mão/i.test(message)
+            ) {
+                showActionToast(message, 'warning');
                 return;
             }
 

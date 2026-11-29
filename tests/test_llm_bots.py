@@ -235,6 +235,77 @@ def test_plan_with_llm_sanitiza_tool_calls(monkeypatch):
     assert plan[1]['params']['card_id'] == 'carta-1'
 
 
+def test_payloads_forcam_tool_calling(monkeypatch):
+    captured = {}
+
+    def fake_request(url, payload, headers, method='POST'):
+        captured['url'] = url
+        captured['payload'] = payload
+        if '/messages' in url:
+            return {'content': [{'type': 'tool_use', 'name': 'draw', 'input': {}}]}
+        return {'choices': [{'message': {
+            'content': '',
+            'tool_calls': [{'function': {'name': 'draw', 'arguments': '{}'}}],
+        }}]}
+
+    monkeypatch.setattr(llm_mod, '_request', fake_request)
+
+    openai_answer = llm_mod.call_llm(
+        {'kind': 'openai', 'base_url': 'https://api.openai.com', 'api_key': 'k'},
+        'gpt-4o-mini', [{'role': 'user', 'content': 'jogue'}],
+    )
+    assert captured['payload']['tool_choice'] == 'required'
+    assert openai_answer['tool_calls'][0]['name'] == 'draw'
+
+    anthropic_answer = llm_mod.call_llm(
+        {'kind': 'anthropic', 'base_url': 'https://api.anthropic.com', 'api_key': 'k'},
+        'claude-3-5-haiku-latest', [{'role': 'user', 'content': 'jogue'}],
+    )
+    assert captured['payload']['tool_choice'] == {'type': 'any'}
+    assert anthropic_answer['tool_calls'][0]['name'] == 'draw'
+
+
+def test_sanitizador_aceita_nome_da_carta_e_display_name():
+    game = _game_with_bot()
+    game.player_data['bot_llm']['hand'] = [{
+        'instance_id': 'carta-1', 'id': 'elfo', 'name': 'Elfo', 'type': 'creature',
+    }]
+    game.player_data['humano']['name'] = 'Jogador Humano'
+
+    plan = llm_mod.sanitize_steps(game, 'bot_llm', [
+        {'name': 'play_card', 'arguments': {
+            'card_id': 'Elfo', 'position_type': 'attack', 'position_index': 0,
+        }},
+        {'name': 'attack', 'arguments': {'target_id': 'Jogador Humano'}},
+        {'name': 'end_turn', 'arguments': {}},
+    ])
+
+    assert plan[0]['params']['card_id'] == 'carta-1'
+    assert plan[1]['params']['target_id'] == 'humano'
+    assert plan[-1]['action'] == 'end_turn'
+
+
+def test_plan_with_llm_insiste_ate_receber_uma_tool(monkeypatch):
+    game = _game_with_bot()
+    tentativas = []
+
+    def fake_call(provider, model, messages):
+        tentativas.append(messages[-1]['content'])
+        if len(tentativas) == 1:
+            return {'text': 'Vou pensar melhor', 'tool_calls': []}
+        return {'text': '', 'tool_calls': [
+            {'name': 'draw', 'arguments': {}},
+            {'name': 'end_turn', 'arguments': {}},
+        ]}
+
+    monkeypatch.setattr(llm_mod, 'call_llm', fake_call)
+    plan = llm_mod.plan_with_llm(game, 'bot_llm', {}, 'modelo')
+
+    assert len(tentativas) == 2
+    assert 'NÃO CHAMOU NENHUMA FERRAMENTA' in tentativas[1]
+    assert [step['action'] for step in plan] == ['draw', 'end_turn']
+
+
 def test_turno_do_bot_executa_plano_do_llm(monkeypatch):
     game = _game_with_bot({
         'provider_id': 'p1', 'name': 'Local', 'kind': 'openai',
