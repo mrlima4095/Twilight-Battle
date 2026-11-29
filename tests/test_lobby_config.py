@@ -80,6 +80,33 @@ def test_lobby_config_is_host_only_lobby_only_and_validated(app, monkeypatch):
     assert host.post(url, json={'max_players': 12}).status_code == 400
 
 
+def test_slot_modifiers_reach_game_state(app, monkeypatch):
+    username = 'cfg_host_slots'
+    host = _user(app, username)
+    game_id = _create_game(host)
+    game = games[game_id]
+    game.add_player('sid-cfg-host-slots', username)
+    game.add_player('sid-cfg-bot-slots', 'cfg_bot_slots')
+
+    r = host.post(f'/api/games/{game_id}/config', json={
+        'max_players': 2,
+        'modifiers': ['war_front', 'open_field'],
+    })
+    assert r.status_code == 200
+
+    emitted = _capture(monkeypatch, username, 'sid-cfg-host-slots')
+    with app.test_request_context('/'):
+        request.sid = 'sid-cfg-host-slots'
+        handlers.handle_get_game_state({'game_id': game_id})
+
+    state = emitted['game_state'][0]
+    assert state['attack_slot_count'] == 5
+    assert state['defense_slot_count'] == 1
+    player = state['players'][username]
+    assert len(player['attack_bases']) == 5
+    assert len(player['defense_bases']) == 1
+
+
 def test_lobby_config_redeals_hands_and_preserves_bots_and_spectator(app):
     host = _user(app, 'cfg_host_2')
     game_id = _create_game(host, creator_spectator=True)

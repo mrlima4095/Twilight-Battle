@@ -107,6 +107,15 @@ def test_create_room_menu_has_no_spectator_toggle_and_better_layout():
     assert 'grid-template-columns: repeat(2, minmax(0, 1fr))' in html
 
 
+def test_desktop_allows_scroll_and_spectator_notice_is_out_of_the_board():
+    html = (ROOT / 'templates' / 'game' / 'game.html').read_text()
+    assert 'html, body { height: auto; min-height: 100%; overflow-x: hidden; overflow-y: auto; }' in html
+    assert 'grid-template-rows: auto auto auto;' in html
+    assert '#spectator-message.waiting-room {' in html
+    assert 'grid-row: 4; z-index: 1;' in html
+    assert 'min-width: 0; min-height: 0; overflow: visible;' in html
+
+
 def test_lobby_modifier_edits_survive_lobby_updates():
     html = (ROOT / 'templates' / 'game' / 'game.html').read_text()
     for marker in (

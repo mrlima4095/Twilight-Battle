@@ -740,11 +740,11 @@ body::before {
   max-width: calc(100vw - 24px) !important;
 }
 
-/* ── Desktop: tabuleiro inteiro na viewport, sem scroll ──
-   Todos os oponentes no topo, ocupando a largura disponível; jogador embaixo.
-   No mobile o fluxo continua igual. */
+/* ── Desktop: tenta caber tudo na viewport, mas permite scroll quando
+   modificadores (Frente de Guerra/Campo Aberto) ou muitos oponentes
+   aumentam o tabuleiro. No mobile o fluxo continua igual. */
 @media (min-width: 901px) {
-  html, body { height: 100%; overflow: hidden; }
+  html, body { height: auto; min-height: 100%; overflow-x: hidden; overflow-y: auto; }
 
   .game-container {
     --slot-w: clamp(56px, 6.8vh, 72px);
@@ -752,24 +752,31 @@ body::before {
     --card-w: clamp(64px, 7.4vh, 78px);
     --card-h: clamp(84px, 9.8vh, 104px);
     width: 100%; max-width: 1600px;
-    height: 100vh; height: 100dvh;
+    min-height: 100vh; min-height: 100dvh;
+    height: auto;
     padding: 10px 12px calc(10px + var(--safe-bottom));
     display: grid;
     grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: auto auto minmax(0, 1fr);
+    grid-template-rows: auto auto auto;
     gap: 8px;
-    overflow: hidden;
+    overflow: visible;
   }
   .game-header {
     grid-column: 1; grid-row: 1;
     margin-bottom: 0; padding: 8px 14px; gap: 8px;
   }
-  .waiting-room,
-  #spectator-message.waiting-room {
+  .waiting-room {
     grid-column: 1; grid-row: 2 / -1; z-index: 2;
     align-self: center; justify-self: center;
     width: min(980px, calc(100% - 24px)); max-height: calc(100dvh - 88px);
-    overflow: hidden; margin: 0; padding: 20px 24px;
+    overflow-y: auto; margin: 0; padding: 20px 24px;
+  }
+  /* Aviso de espectador vai abaixo do tabuleiro: nunca cobre os oponentes. */
+  #spectator-message.waiting-room {
+    grid-column: 1; grid-row: 4; z-index: 1;
+    align-self: start; justify-self: center;
+    width: min(520px, 100%); max-height: none; overflow: visible;
+    margin: 8px auto; padding: 14px 18px;
   }
 
   /* grade auto-fit: os cards se ajustam ao espaço, sem sobras nas laterais */
@@ -820,7 +827,7 @@ body::before {
 
   .player-area {
     grid-column: 1; grid-row: 3;
-    min-width: 0; min-height: 0; overflow: hidden;
+    min-width: 0; min-height: 0; overflow: visible;
     display: flex; flex-direction: column;
     padding: 10px 14px;
   }
