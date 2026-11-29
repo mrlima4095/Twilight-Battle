@@ -117,16 +117,22 @@ def test_pwa_assets_are_served_and_injected_into_pages(app):
 
     manifest = client.get('/static/manifest.webmanifest')
     assert manifest.status_code == 200
-    assert manifest.get_json()['display'] == 'standalone'
+    data = manifest.get_json()
+    assert data['display'] == 'standalone'
+    sizes = {icon['sizes'] for icon in data['icons']}
+    assert {'192x192', '512x512'} <= sizes
+    assert all(icon['type'] == 'image/png' for icon in data['icons'])
+
+    for icon in ('icon-192.png', 'icon-512.png'):
+        response = client.get(f'/static/icons/{icon}')
+        assert response.status_code == 200
+        assert response.content_type == 'image/png'
 
     for path in ('/', '/rules', '/help', '/lore', '/login'):
         html = client.get(path).get_data(as_text=True)
         assert '/static/manifest.webmanifest' in html
-        assert '/static/css/responsive.css' in html
+        assert 'responsive.css' not in html
         assert html.count('/static/js/twilight-pwa.js') == 1
-
-    css = client.get('/static/css/responsive.css')
-    assert css.status_code == 200
 
 
 def test_spectator_cards_show_real_emoji_instead_of_person():
@@ -138,15 +144,25 @@ def test_spectator_cards_show_real_emoji_instead_of_person():
     assert 'friendlyType(card.type)' in html
 
 
-def test_chat_is_fixed_bar_when_minimized_and_centered_when_open():
+def test_chat_is_draggable_overlay_again():
     for name in ('game', 'spectate'):
         html = (ROOT / 'templates' / 'game' / f'{name}.html').read_text()
-        assert '.chat-container.is-minimized {' in html
-        assert 'bottom: calc(env(safe-area-inset-bottom, 0px));' in html
-        assert 'transform: translate(-50%, -50%);' in html
-        assert 'cursor: pointer; user-select: none;' in html
-        assert 'chat_pos_' not in html
-        assert 'pointerdown' not in html
+        assert 'overlay arrastável' in html
+        assert 'cursor: grab; user-select: none; touch-action: none;' in html
+        assert 'chat_pos_${gameId}' in html
+        assert 'pointerdown' in html
+        assert 'initChatDrag' in html or 'initSpectatorChatDrag' in html
+        assert '.chat-container.is-minimized' not in html
+        assert 'transform: translate(-50%, -50%);' not in html
+
+
+def test_mobile_layout_reserves_space_and_compacts_cards():
+    for name in ('game', 'spectate'):
+        html = (ROOT / 'templates' / 'game' / f'{name}.html').read_text()
+        assert 'calc(76px + ' in html
+        assert 'max-height: min(46dvh, 360px);' in html
+        assert 'font-size: 16px;' in html
+        assert 'grid-template-columns: 1fr;' in html
 
 
 def test_desktop_allows_scroll_and_spectator_notice_is_out_of_the_board():

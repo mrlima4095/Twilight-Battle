@@ -61,7 +61,6 @@ def _install_pwa_response_headers(app):
             html = response.get_data(as_text=True)
             head = (
                 '<link rel="manifest" href="/static/manifest.webmanifest">'
-                '<link rel="stylesheet" href="/static/css/responsive.css">'
                 '<meta name="theme-color" content="#0e0b1a">'
                 '<script src="/static/js/twilight-pwa.js"></script>'
             )

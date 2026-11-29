@@ -192,7 +192,7 @@ def test_spectator_template_has_chat_compact_slots_and_separate_piles(app):
         "socket.on('chat_history'",
         "socket.emit('get_chat_history'",
         'chat_minimized_${gameId}',
-        'chat-container.is-minimized',
+        'chat_pos_${gameId}',
         'card-tooltip',
         'is-inspecting',
         'function showDeckInfo()',

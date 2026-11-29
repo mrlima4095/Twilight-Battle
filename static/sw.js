@@ -3,6 +3,8 @@ const CACHE = 'twilight-battle-v1';
 const SHELL = [
   '/',
   '/static/manifest.webmanifest',
+  '/static/icons/icon-192.png',
+  '/static/icons/icon-512.png',
   '/static/js/story/quests.js',
   '/static/js/story/systems.js',
   '/static/js/story/survival.js',
