@@ -333,7 +333,29 @@ input::placeholder, textarea::placeholder { color: #6b6480; }
 .preset-name-input input { flex: 1; min-width: 180px; }
 .preset-name-input button { width: auto; padding: 12px 16px; border: none; border-radius: 10px; cursor: pointer; font-weight: 700; color: #fff; }
 
-.config-grid { display: grid; gap: 12px; margin-bottom: 16px; }
+.config-section-title {
+  display: flex; align-items: center; gap: 8px; margin: 18px 0 10px;
+  color: var(--gold); font-family: var(--font-display); font-size: 1rem;
+  font-weight: 700; letter-spacing: .02em;
+}
+.config-section-title::after {
+  content: ''; flex: 1; height: 1px;
+  background: linear-gradient(90deg, rgba(240,193,75,.35), transparent);
+}
+.config-grid {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px; margin-bottom: 16px;
+}
+.config-card {
+  margin: 0; padding: 14px; border-radius: 14px;
+  background: rgba(255,255,255,.035); border: 1px solid rgba(255,255,255,.08);
+  transition: border-color .2s, background .2s;
+}
+.config-card:hover { border-color: rgba(240,193,75,.3); background: rgba(240,193,75,.05); }
+.config-card input[type="number"] { padding: 11px 12px; }
+@media (max-width: 640px) {
+  .config-grid { grid-template-columns: 1fr; }
+}
 .checkbox-label {
   display: flex !important; align-items: center; gap: 10px; cursor: pointer;
   color: var(--text) !important; text-transform: none !important; letter-spacing: 0 !important;
@@ -495,37 +517,33 @@ input::placeholder, textarea::placeholder { color: #6b6480; }
         <button id="save-preset-btn" class="btn-primary" type="button" style="background:#4CAF50">💾 Salvar Predefinição</button>
       </div>
 
+      <div class="config-section-title">🎮 Configurações da sala</div>
       <div class="config-grid">
-        <div class="input-group">
+        <div class="input-group config-card">
           <label>👥 Máximo de jogadores</label>
           <input type="number" id="create-max-players" min="2" max="12" value="6" step="1">
-          <small>(2 a 12 jogadores)</small>
+          <small>Entre 2 e 12 jogadores.</small>
         </div>
-        <div class="input-group">
+        <div class="input-group config-card">
           <label class="checkbox-label">
             <input type="checkbox" id="create-private">
-            🔒 Sala Privada
+            🔒 Sala privada
           </label>
-          <small>Não aparece na lista pública, apenas por código</small>
+          <small>Não aparece na lista pública, apenas por código.</small>
         </div>
-        <div class="input-group">
+        <div class="input-group config-card">
           <label class="checkbox-label">
             <input type="checkbox" id="create-allow-spectators" checked>
-            👁️ Permitir Espectadores
+            👁️ Permitir espectadores
           </label>
+          <small>Outras pessoas podem assistir sem jogar.</small>
         </div>
-        <div class="input-group">
-          <label class="checkbox-label">
-            <input type="checkbox" id="create-creator-spectator">
-            🎬 Eu vou assistir (não jogar)
-          </label>
-          <small>Você cria a sala e acompanha a partida como espectador</small>
-        </div>
-        <div class="input-group">
+        <div class="input-group config-card">
           <label class="checkbox-label">
             <input type="checkbox" id="create-chat-enabled" checked>
             💬 Chat ativo
           </label>
+          <small>Jogadores e espectadores podem conversar.</small>
         </div>
       </div>
 
@@ -680,7 +698,6 @@ input::placeholder, textarea::placeholder { color: #6b6480; }
                 const maxPlayers = parseInt(document.getElementById('create-max-players').value);
                 const isPrivate = document.getElementById('create-private').checked;
                 const allowSpectators = document.getElementById('create-allow-spectators').checked;
-                const creatorSpectator = document.getElementById('create-creator-spectator').checked;
                 const chatEnabled = document.getElementById('create-chat-enabled').checked;
                 const modifiers = getSelectedModifiers();
                 
@@ -694,7 +711,6 @@ input::placeholder, textarea::placeholder { color: #6b6480; }
                     max_players: maxPlayers,
                     private: isPrivate,
                     allow_spectators: allowSpectators,
-                    creator_spectator: creatorSpectator,
                     chat_enabled: chatEnabled,
                     modifiers: modifiers,
                     modifier_names: modifierNames
@@ -723,11 +739,6 @@ input::placeholder, textarea::placeholder { color: #6b6480; }
                     document.getElementById('create-allow-spectators').checked = config.allow_spectators;
                 }
 
-                // Aplicar creator_spectator
-                if (typeof config.creator_spectator === 'boolean') {
-                    document.getElementById('create-creator-spectator').checked = config.creator_spectator;
-                }
-                
                 // Aplicar chat_enabled
                 if (typeof config.chat_enabled === 'boolean') {
                     document.getElementById('create-chat-enabled').checked = config.chat_enabled;
@@ -1309,7 +1320,6 @@ input::placeholder, textarea::placeholder { color: #6b6480; }
                 const maxPlayers = parseInt(document.getElementById('create-max-players').value);
                 const isPrivate = document.getElementById('create-private').checked;
                 const allowSpectators = document.getElementById('create-allow-spectators').checked;
-                const creatorSpectator = document.getElementById('create-creator-spectator').checked;
                 const chatEnabled = document.getElementById('create-chat-enabled').checked;
                 const modifiers = getSelectedModifiers();
                 
@@ -1330,7 +1340,6 @@ input::placeholder, textarea::placeholder { color: #6b6480; }
                     max_players: maxPlayers,
                     private: isPrivate,
                     allow_spectators: allowSpectators,
-                    creator_spectator: creatorSpectator,
                     chat_enabled: chatEnabled,
                     modifiers: modifiers
                 };

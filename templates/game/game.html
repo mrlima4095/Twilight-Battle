@@ -655,6 +655,8 @@ body::before {
   background: rgba(155,123,255,.1); border-color: rgba(155,123,255,.2);
   color: #d4c8ff; font-style: italic;
 }
+.chat-message.attack-report { cursor: pointer; border-left: 3px solid var(--gold); }
+.chat-message.attack-report:hover { background: rgba(240,193,75,.12); }
 .chat-message .username { color: var(--gold); font-weight: 700; margin-right: 6px; }
 .chat-message .timestamp { color: var(--muted); font-size: .7rem; margin-left: 6px; }
 .chat-message .message { color: var(--text); }
@@ -1176,6 +1178,15 @@ body::before {
         const gameId = '{{ game_id }}';
         const SESSION_KEY = `twilight_session_${gameId}`;
 
+        const FRIENDLY_TYPES = {
+            creature: 'Criatura', trap: 'Armadilha', weapon: 'Arma', armor: 'Armadura',
+            spell: 'Feitiço', rune: 'Runa', talisman: 'Talismã', ritual: 'Ritual',
+            item: 'Item', equipment: 'Equipamento',
+        };
+        function friendlyType(type) {
+            return FRIENDLY_TYPES[String(type || '').toLowerCase()] || 'Carta';
+        }
+
         let savedSession = localStorage.getItem(SESSION_KEY);
         if (savedSession) {
             try {
@@ -1663,12 +1674,14 @@ body::before {
         });
         // |
         // | Game Chat
-        socket.on('chat_message', function(data) { addChatMessage(data.username, data.message, data.timestamp, data.is_system); });
+        socket.on('chat_message', function(data) {
+            addChatMessage(data.username, data.message, data.timestamp, data.is_system, data.detail);
+        });
         socket.on('chat_history', function(data) {
             if (data.messages && chatMessagesContainer) {
                 chatMessagesContainer.innerHTML = '';
                 data.messages.forEach(msg => {
-                    addChatMessage(msg.username, msg.message, msg.timestamp, msg.is_system);
+                    addChatMessage(msg.username, msg.message, msg.timestamp, msg.is_system, msg.detail);
                 });
                 scrollChatToBottom();
             }
@@ -2567,7 +2580,7 @@ body::before {
                 
                 turnIndicator.classList.remove('preparing');
                 if (gameState.first_round) {
-                    turnIndicator.innerHTML = `⏳ Preparação (${gameState.players_acted || 0}/${Object.keys(gameState.players).length}) — Vez de: ${currentPlayerName}`;
+                    turnIndicator.innerHTML = `⏳ Preparação (${gameState.players_acted || 0}/${Object.keys(gameState.players).length} turnos) — Vez de: ${currentPlayerName}`;
                     turnIndicator.classList.add('preparing');
                 } else {
                     turnIndicator.textContent = `Vez de: ${currentPlayerName}`;
@@ -3180,7 +3193,7 @@ body::before {
             div.innerHTML = `
                 <div class="card-emoji">${emoji}</div>
                 <div class="card-name" title="${escapeHtml(card.name || '')}">${escapeHtml(shortName)}</div>
-                <div class="card-type">${escapeHtml(card.type || '')}</div>
+                <div class="card-type">${escapeHtml(friendlyType(card.type))}</div>
                 ${stats ? `<div class="card-stats">${stats}</div>` : ''}
             `;
             return div;
@@ -3463,7 +3476,7 @@ body::before {
                     run: () => showGraveyard(),
                 });
             }
-            showCardActionMenu(evt, card.name || 'Carta', `🃏 Mão · ${card.type || 'carta'}`, actions);
+            showCardActionMenu(evt, card.name || 'Carta', `🃏 Mão · ${friendlyType(card.type)}`, actions);
         }
 
         // Clique numa carta do campo (sua ou do oponente) abre os detalhes completos
@@ -3565,7 +3578,7 @@ body::before {
                         <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;">
                             <span style="padding:3px 9px;border-radius:999px;background:rgba(255,255,255,.07);font-size:.82rem;">👤 ${owner}</span>
                             <span style="padding:3px 9px;border-radius:999px;background:rgba(255,255,255,.07);font-size:.82rem;">📍 ${base} #${index + 1}</span>
-                            <span style="padding:3px 9px;border-radius:999px;background:rgba(255,255,255,.07);font-size:.82rem;">🃏 ${esc(card.type || '—')}</span>
+                            <span style="padding:3px 9px;border-radius:999px;background:rgba(255,255,255,.07);font-size:.82rem;">🃏 ${esc(friendlyType(card.type))}</span>
                         </div>
                         <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px;">
                             <div style="padding:9px;border-radius:10px;background:rgba(0,0,0,.3);">
@@ -4090,7 +4103,7 @@ body::before {
                             <span style="font-size: 24px;">${icon}</span>
                             <div>
                                 <strong style="color: #ffd700; font-size: 16px;">${card.name}</strong>
-                                <span style="color: #a8a8a8; margin-left: 10px; font-size: 12px;">${card.type}</span>
+                                <span style="color: #a8a8a8; margin-left: 10px; font-size: 12px;">${friendlyType(card.type)}</span>
                             </div>
                         </div>
                         <div>
@@ -4309,7 +4322,7 @@ body::before {
                 title: `📌 ${card.name}`,
                 html: `
                     <div style="color: #fff; text-align: left;">
-                        <p><strong>Tipo:</strong> ${card.type}</p>
+                        <p><strong>Tipo:</strong> ${friendlyType(card.type)}</p>
                         <p><strong>Descrição:</strong> ${card.description}</p>
                         ${card.life ? `<p>❤️ Vida: ${card.life}</p>` : ''}
                         ${card.attack ? `<p>⚔️ Ataque: ${card.attack}</p>` : ''}
@@ -4897,7 +4910,7 @@ body::before {
             chatInput.focus();
         }
 
-        function addChatMessage(username, message, timestamp, isSystem = false) {
+        function addChatMessage(username, message, timestamp, isSystem = false, detail = null) {
             if (!chatMessagesContainer) return;
             
             const messageDiv = document.createElement('div');
@@ -4906,15 +4919,23 @@ body::before {
             if (isSystem) {
                 messageDiv.innerHTML = `
                     <span class="message">📢 ${escapeHtml(message)}</span>
-                    <span class="timestamp">${timestamp}</span>
+                    <span class="timestamp">${escapeHtml(timestamp || '')}</span>
                 `;
             } else {
                 const isOwnMessage = (username === currentUsername);
                 messageDiv.innerHTML = `
                     <span class="username" style="${isOwnMessage ? 'color: #4CAF50;' : ''}">${escapeHtml(username)}</span>
                     <span class="message">${escapeHtml(message)}</span>
-                    <span class="timestamp">${timestamp}</span>
+                    <span class="timestamp">${escapeHtml(timestamp || '')}</span>
                 `;
+            }
+            if (detail && detail.kind === 'attack' && detail.report_id) {
+                messageDiv.classList.add('attack-report');
+                messageDiv.title = 'Clique para ver detalhes do ataque';
+                messageDiv.addEventListener('click', function(e) {
+                    e.stopPropagation();
+                    openAttackReport(detail.report_id);
+                });
             }
             
             chatMessagesContainer.appendChild(messageDiv);
@@ -4940,6 +4961,34 @@ body::before {
             }
             
             updateChatCount();
+        }
+
+        function openAttackReport(reportId) {
+            fetch(`/api/games/${gameId}/attack-report/${encodeURIComponent(reportId)}`)
+                .then(response => response.json().catch(() => ({})).then(data => ({ code: response.status, data })))
+                .then(({ code, data }) => {
+                    if (!data.success) {
+                        Swal.fire({
+                            icon: 'error',
+                            title: 'Não foi possível abrir o relatório',
+                            text: data.message || `Erro ${code}`,
+                            background: '#1a1a2e', color: '#fff', confirmButtonColor: '#ffd700'
+                        });
+                        return;
+                    }
+                    Swal.fire({
+                        title: `⚔️ ${escapeHtml(data.attacker)} → ${escapeHtml(data.target)}`,
+                        html: data.html,
+                        width: 'min(760px, calc(100vw - 24px))',
+                        background: '#1a1a2e', color: '#fff', confirmButtonColor: '#ffd700'
+                    });
+                })
+                .catch(() => {
+                    Swal.fire({
+                        icon: 'error', title: 'Erro ao carregar o relatório',
+                        background: '#1a1a2e', color: '#fff', confirmButtonColor: '#ffd700'
+                    });
+                });
         }
 
         function scrollChatToBottom() {

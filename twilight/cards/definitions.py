@@ -94,7 +94,7 @@ CARDS = {
         "life": 512, 
         "attack": 70, 
         "count": 50, 
-        "description": "Tropa (70⚔️ / 512❤️). Pode ser montaria (slot mount do jogador) ou chamada em grupo (Chamar Centauros com 2+). Super Centauro pode roubar centauros em campo."
+        "description": "Tropa (70⚔️ / 512❤️). Pode ser chamada em grupo (Chamar Centauros com 2+). Super Centauro pode roubar centauros em campo."
     },
     "ninfa": {
         "id": "ninfa",
@@ -285,7 +285,7 @@ CARDS = {
         "type": "weapon",
         "attack": 128,
         "count": 40,
-        "description": "Arma comum (+128⚔️). Pode ir no slot Arma do JOGADOR (play) ou equipada numa criatura (equip_item, sem gastar play)."
+        "description": "Arma comum (+128⚔️). Equipe em uma criatura para somar o ataque dela; na mão não faz nada."
     },
     "espada_ferro": {
         "id": "espada_ferro",
@@ -293,7 +293,7 @@ CARDS = {
         "type": "weapon",
         "attack": 256,
         "count": 35,
-        "description": "Arma comum (+256⚔️). Slot do jogador ou equipada em criatura."
+        "description": "Arma comum (+256⚔️). Equipe em uma criatura para somar o ataque dela; na mão não faz nada."
     },
     "katana": {
         "id": "katana",
@@ -301,7 +301,7 @@ CARDS = {
         "type": "weapon",
         "attack": 512,
         "count": 18,
-        "description": "Arma incomum (+512⚔️). Slot do jogador ou equipada em criatura."
+        "description": "Arma incomum (+512⚔️). Equipe em uma criatura para somar o ataque dela; na mão não faz nada."
     },
 
     "clava_orc": {
@@ -376,7 +376,7 @@ CARDS = {
         "count": 18,
         "ability": "first_hit_reduce",
         "first_hit_reduce": 80,
-        "description": "Slot capacete. No JOGADOR: 1× por turno o 1º dano à vida do jogador é −80. Na CRIATURA: +180 vida. Na mão não faz nada."
+        "description": "Slot capacete. Equipado em uma criatura: +180 vida. Na mão não faz nada."
     },
     "peitoral_carvalho": {
         "id": "peitoral_carvalho",
@@ -387,7 +387,7 @@ CARDS = {
         "count": 16,
         "ability": "nature_ward",
         "spell_resist_races": ["elfo", "ninfa", "ninfa_lorem"],
-        "description": "Slot peitoral. Na CRIATURA: +350 vida; em Elfo/Ninfa concede ward (ignora o próximo feitiço hostil). Prefira na criatura."
+        "description": "Slot peitoral. Equipado em uma criatura: +350 vida; em Elfo/Ninfa concede ward (ignora o próximo feitiço hostil). Na mão não protege."
     },
     "peitoral_ferro": {
         "id": "peitoral_ferro",
@@ -407,7 +407,7 @@ CARDS = {
         "count": 18,
         "ability": "damage_flat_reduce",
         "damage_flat_reduce": 40,
-        "description": "Slot calças. No JOGADOR: todo dano à vida do jogador −40. Na CRIATURA: apenas +150 vida (sem redução de dano)."
+        "description": "Slot calças. Equipado em uma criatura: +150 vida. Na mão não protege."
     },
     "botas_andarilho": {
         "id": "botas_andarilho",
@@ -417,7 +417,7 @@ CARDS = {
         "protection": 80,
         "count": 14,
         "ability": "free_swap",
-        "description": "Slot botas. No JOGADOR: 1 troca grátis ataque↔defesa por turno. Na CRIATURA: só +80 vida (sem free swap)."
+        "description": "Slot botas. Equipado em uma criatura: +80 vida. Na mão não protege."
     },
     "botas_guerra": {
         "id": "botas_guerra",
@@ -428,7 +428,7 @@ CARDS = {
         "count": 16,
         "ability": "charge_bonus",
         "attack_bonus": 40,
-        "description": "Melhor na CRIATURA em ATAQUE: +120 vida e +40 ataque. Na mão ou só no jogador o bônus de carga não se aplica como na criatura em ataque."
+        "description": "Equipado em uma criatura em ATAQUE: +120 vida e +40 ataque. Na mão não protege."
     },
     "manto_eclipse": {
         "id": "manto_eclipse",
@@ -439,7 +439,7 @@ CARDS = {
         "count": 10,
         "daylight_protect": True,
         "ability": "eclipse_cloak",
-        "description": "Slot peitoral. Equipado (criatura ou jogador): +200 proteção e proteção solar (noturnos não morrem/tomam sol). Na mão não protege."
+        "description": "Slot peitoral. Equipado em uma criatura: +200 proteção e proteção solar (noturnos não morrem ao tomar sol). Na mão não protege."
     },
 
     # Lobisomem
@@ -700,7 +700,7 @@ DISGUISE_OPTIONS = [
         "life": 512, 
         "attack": 70, 
         "count": 50, 
-        "description": "Tropa (70⚔️ / 512❤️). Pode ser montaria (slot mount do jogador) ou chamada em grupo (Chamar Centauros com 2+). Super Centauro pode roubar centauros em campo."
+        "description": "Tropa (70⚔️ / 512❤️). Pode ser chamada em grupo (Chamar Centauros com 2+). Super Centauro pode roubar centauros em campo."
     },
     {
         "id": "ninfa",

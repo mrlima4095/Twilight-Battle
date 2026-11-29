@@ -117,7 +117,10 @@ def test_game_state_reports_players_acted(app, monkeypatch):
     monkeypatch.setattr('twilight.routes.games.schedule_bot_turn', lambda *a, **k: None)
     assert host.post(f'/start-game/{game_id}').get_json()['success'] is True
 
-    game.register_action('cfg_host_3', 'draw_card')
+    # Uma ação isolada não conta como turno completo.
+    assert game.register_action('cfg_host_3', 'draw_card') is False
+    assert game.first_round is True
+    game.register_action('cfg_host_3', 'end_turn')
     emitted = _capture(monkeypatch, 'cfg_host_3', 'sid-cfg-host')
     with app.test_request_context('/'):
         request.sid = 'sid-cfg-host'
@@ -127,7 +130,7 @@ def test_game_state_reports_players_acted(app, monkeypatch):
     assert state['players_acted'] == 1
     assert state['first_round'] is True
 
-    game.register_action('cfg_bot_3', 'draw_card')
+    game.register_action('cfg_bot_3', 'end_turn')
     with app.test_request_context('/'):
         request.sid = 'sid-cfg-host'
         handlers.handle_get_game_state({'game_id': game_id})

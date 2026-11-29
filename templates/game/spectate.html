@@ -158,14 +158,18 @@ body { padding: 0; }
 }
 .bases-row { display: flex; flex-wrap: wrap; gap: 8px; }
 .base-slot {
-  width: 96px; min-height: 110px; border-radius: 12px; padding: 8px; text-align: center;
+  position: relative;
+  width: 68px; min-height: 76px; border-radius: 12px; padding: 6px 4px; text-align: center;
   border: 1.5px dashed rgba(255,255,255,.12); background: rgba(0,0,0,.25);
   font-size: .75rem; display: flex; flex-direction: column; align-items: center; justify-content: center;
 }
 .base-slot.has-card {
   border-style: solid; border-color: rgba(240,193,75,.4);
   background: linear-gradient(160deg, rgba(40,30,70,.9), rgba(20,15,40,.95));
+  cursor: pointer;
 }
+.base-slot .slot-emoji { font-size: 22px; line-height: 1; }
+.base-slot .slot-life { color: var(--rose); font-size: .76rem; font-weight: 700; margin-top: 4px; }
 .base-slot .card-name { font-weight: 700; color: var(--gold); font-size: .78rem; }
 .base-slot .card-stats { color: var(--muted); font-size: .7rem; }
 .base-slot .equipped-items { font-size: .62rem; color: var(--cyan); margin-top: 4px; }
@@ -205,10 +209,82 @@ body { padding: 0; }
   padding: 10px 14px; border-radius: 10px;
   background: rgba(155,123,255,.08); border: 1px solid rgba(155,123,255,.2); font-weight: 600;
 }
-.card-tooltip {
-  position: absolute; z-index: 50; max-width: 220px; padding: 10px;
-  background: #1a1430; border: 1px solid var(--border); border-radius: 10px;
-  font-size: .8rem; box-shadow: var(--shadow); pointer-events: none;
+.base-slot .card-tooltip {
+  display: none;
+  position: absolute; left: 50%; bottom: calc(100% + 6px); transform: translateX(-50%);
+  z-index: 100; width: max-content; max-width: 260px; padding: 8px 10px;
+  background: rgba(12,10,28,.98); border: 1px solid var(--border-strong); border-radius: 10px;
+  font-size: .76rem; line-height: 1.4; text-align: left; color: var(--text);
+  box-shadow: var(--shadow); pointer-events: none; white-space: normal;
+}
+.base-slot:hover .card-tooltip,
+.base-slot.is-inspecting .card-tooltip { display: block; }
+
+/* ── Chat do espectador (overlay arrastável, mesmos IDs do jogo) ── */
+.chat-container {
+  position: fixed; right: calc(16px + env(safe-area-inset-right, 0px));
+  bottom: calc(16px + env(safe-area-inset-bottom, 0px)); z-index: 700;
+  width: min(320px, calc(100vw - 24px));
+  background: rgba(14, 11, 28, .95); backdrop-filter: blur(18px);
+  border: 1px solid var(--border); border-radius: 18px;
+  box-shadow: 0 20px 50px rgba(0,0,0,.5);
+  display: flex; flex-direction: column; overflow: hidden;
+  max-height: min(420px, calc(100dvh - 120px));
+}
+.chat-container.is-dragging { opacity: .92; }
+.chat-header {
+  display: flex; justify-content: space-between; align-items: center;
+  padding: 10px 14px; background: rgba(240,193,75,.08);
+  border-bottom: 1px solid rgba(255,255,255,.06);
+  font-weight: 700; font-size: .9rem; color: var(--gold);
+  cursor: grab; user-select: none; touch-action: none;
+}
+.chat-header.is-dragging { cursor: grabbing; }
+.chat-count {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-width: 20px; height: 20px; padding: 0 6px; margin-left: 6px;
+  border-radius: 999px; background: rgba(255,255,255,.08); color: var(--muted); font-size: .72rem;
+}
+.chat-count.new-message { background: var(--red); color: #fff; }
+.chat-minimize-btn {
+  width: 44px; height: 44px; border: none; border-radius: 10px; cursor: pointer;
+  background: rgba(255,255,255,.06); color: var(--text); font-size: 1.1rem;
+}
+.chat-messages {
+  flex: 1; overflow-y: auto; padding: 12px; max-height: 280px;
+  display: flex; flex-direction: column; gap: 8px;
+}
+.chat-messages:empty::before {
+  content: "Nenhuma mensagem ainda. Diga oi! 👋";
+  color: var(--muted); font-size: .85rem; text-align: center; padding: 12px 0;
+}
+.chat-message {
+  padding: 8px 10px; border-radius: 12px; font-size: .85rem; line-height: 1.35;
+  background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.04);
+}
+.chat-message.system {
+  background: rgba(155,123,255,.1); border-color: rgba(155,123,255,.2);
+  color: #d4c8ff; font-style: italic;
+}
+.chat-message.attack-report { cursor: pointer; border-left: 3px solid var(--gold); }
+.chat-message.attack-report:hover { background: rgba(240,193,75,.12); }
+.chat-message .username { color: var(--gold); font-weight: 700; margin-right: 6px; }
+.chat-message .timestamp { color: var(--muted); font-size: .7rem; margin-left: 6px; }
+.chat-message .message { color: var(--text); }
+.chat-input-area {
+  display: flex; gap: 8px; padding: 10px 12px;
+  border-top: 1px solid rgba(255,255,255,.06); background: rgba(0,0,0,.2);
+}
+.chat-input {
+  flex: 1; padding: 10px 12px; border-radius: 10px;
+  border: 1px solid rgba(255,255,255,.1); background: rgba(0,0,0,.35);
+  color: var(--text); font-family: inherit; outline: none;
+}
+.chat-input:focus { border-color: rgba(240,193,75,.45); }
+.chat-send-btn {
+  padding: 10px 14px; border: none; border-radius: 10px; cursor: pointer;
+  background: linear-gradient(135deg, var(--gold), var(--gold-2));
+  color: #1a1020; font-weight: 800; font-family: inherit;
 }
 
 @media (max-width: 900px) {
@@ -220,8 +296,10 @@ body { padding: 0; }
 @media (max-width: 640px) {
   .game-container { padding: 10px 10px calc(20px + env(safe-area-inset-bottom, 0px)); }
   .opponents-area { grid-template-columns: 1fr; }
-  .base-slot { width: 76px; min-height: 90px; padding: 6px; }
+  .base-slot { width: 64px; min-height: 72px; padding: 5px; }
+  .base-slot .card-tooltip { left: 0; transform: none; max-width: min(260px, calc(100vw - 32px)); }
   .graveyard-info { padding: 12px; }
+  .chat-container { right: 8px; bottom: calc(8px + env(safe-area-inset-bottom, 0px)); width: calc(100vw - 16px); }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
@@ -248,6 +326,19 @@ body { padding: 0; }
     <button class="exit-btn" type="button" onclick="exitSpectate()">🚪 Sair</button>
   </div>
 
+  <div class="graveyard-info">
+    <h3>💀 Informações do jogo</h3>
+    <div class="pile" id="deck-pile" onclick="showDeckInfo()">
+      <strong>📚 Monte</strong><br>
+      <span id="deck-count">0</span> cartas
+    </div>
+    <div class="pile" id="graveyard-pile" onclick="showGraveyard()">
+      <strong>💀 Cemitério</strong><br>
+      <span id="graveyard-count">0</span> cartas
+    </div>
+    <p style="width:100%;margin-top:4px;color:var(--muted);font-size:.85rem">O monte mostra só a quantidade; clique no cemitério para ver as cartas.</p>
+  </div>
+
   <div class="spectators-list" id="spectators-list">
     <h3>👁️ Espectadores</h3>
     <div id="spectators-container">
@@ -256,19 +347,6 @@ body { padding: 0; }
   </div>
 
   <div id="opponents-area" class="opponents-area"></div>
-
-  <div class="graveyard-info">
-    <h3>💀 Informações do jogo</h3>
-    <div class="pile" id="deck-pile" onclick="showGraveyard()">
-      <strong>📚 Monte</strong><br>
-      <span id="deck-count">0</span> cartas
-    </div>
-    <div class="pile" id="graveyard-pile" onclick="showGraveyard()">
-      <strong>💀 Cemitério</strong><br>
-      <span id="graveyard-count">0</span> cartas
-    </div>
-    <p style="width:100%;margin-top:4px;color:var(--muted);font-size:.85rem">Clique no cemitério para ver as cartas</p>
-  </div>
 
   <div class="waiting-room" id="waiting-room" style="display:none">
     <h2>Aguardando início do jogo...</h2>
@@ -281,13 +359,37 @@ body { padding: 0; }
   </div>
 </div>
 
+<div class="chat-container" id="chat-container">
+  <div class="chat-header" id="chat-header">
+    <span>💬 Chat da sala <span class="chat-count" id="chat-count">0</span></span>
+    <button class="chat-minimize-btn" id="chat-minimize-btn" type="button" aria-label="Minimizar chat">−</button>
+  </div>
+  <div class="chat-messages" id="chat-messages"></div>
+  <div class="chat-input-area" id="chat-input-area">
+    <input class="chat-input" id="chat-input" maxlength="500" placeholder="Mensagem para a sala..." autocomplete="off">
+    <button class="chat-send-btn" id="chat-send-btn" type="button">Enviar</button>
+  </div>
+</div>
+
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
     <script src="https://cdn.socket.io/4.5.4/socket.io.min.js"></script>
     <script>
         const gameId = '{{ game_id }}';
+        const FRIENDLY_TYPES = {
+            creature: 'Criatura', trap: 'Armadilha', weapon: 'Arma', armor: 'Armadura',
+            spell: 'Feitiço', rune: 'Runa', talisman: 'Talismã', ritual: 'Ritual',
+            item: 'Item', equipment: 'Equipamento',
+        };
+        function friendlyType(type) {
+            return FRIENDLY_TYPES[String(type || '').toLowerCase()] || 'Carta';
+        }
         const currentUsername = '{{ username }}';
         const BOT_DIFFICULTY_LABELS = { easy: 'Fácil', normal: 'Normal', hard: 'Difícil' };
         let gameState = null;
+
+        let chatContainer, chatMessagesContainer, chatInput;
+        let isChatMinimized = false, chatUnread = 0;
+        let chatDragState = null, chatSuppressClick = false;
         
         const socket = io({
             reconnection: true,
@@ -304,6 +406,7 @@ body { padding: 0; }
         socket.on('spectate_success', function(data) {
             console.log('Modo espectador ativado:', data);
             requestGameState();
+            requestChatHistory();
         });
         
         socket.on('spectator_joined', function(data) {
@@ -342,7 +445,28 @@ body { padding: 0; }
             console.log('Cemitério recebido:', data);
             showGraveyardModal(data);
         });
-        
+
+        socket.on('chat_message', function(data) {
+            addChatMessage(data.username, data.message, data.timestamp, data.is_system, data.detail);
+        });
+        socket.on('chat_history', function(data) {
+            if (!chatMessagesContainer || !Array.isArray(data.messages)) return;
+            chatMessagesContainer.innerHTML = '';
+            data.messages.forEach(msg => {
+                addChatMessage(msg.username, msg.message, msg.timestamp, msg.is_system, msg.detail);
+            });
+            scrollChatToBottom();
+        });
+        socket.on('chat_error', function(data) {
+            if (!chatMessagesContainer) return;
+            const div = document.createElement('div');
+            div.className = 'chat-message system';
+            div.style.borderLeft = '3px solid var(--red)';
+            div.innerHTML = `<span class="message">⚠️ ${escapeHtml(data.message)}</span>`;
+            chatMessagesContainer.appendChild(div);
+            scrollChatToBottom();
+        });
+
         socket.on('game_over', function(data) {
             Swal.fire({
                 title: '🏆 FIM DE JOGO! 🏆',
@@ -497,40 +621,61 @@ body { padding: 0; }
             return div;
         }
         
+        function cardTooltipHtml(card) {
+            const stats = [];
+            if (card.life != null) stats.push(`❤️ ${escapeHtml(card.life)}`);
+            if (card.attack != null) stats.push(`⚔️ ${escapeHtml(card.attack)}`);
+            if (card.protection != null) stats.push(`🛡️ ${escapeHtml(card.protection)}`);
+
+            const items = Array.isArray(card.equipped_items)
+                ? card.equipped_items.map(item => escapeHtml((item && (item.name || item.id)) || 'item'))
+                : [];
+            const flags = [];
+            if (card.blocked) flags.push('🚫 Bloqueada');
+            if (card.oracle_blocked) flags.push('👁️ Bloqueada pelo Oráculo');
+            if (card.petrified) flags.push('🪨 Petrificada');
+            if (card.fog) flags.push('🌫️ Identidade oculta pela névoa');
+
+            return `
+                <strong>${escapeHtml(card.name || '???')}</strong><br>
+                Tipo: ${escapeHtml(friendlyType(card.type))}<br>
+                ${card.description ? `${escapeHtml(card.description)}<br>` : ''}
+                ${stats.length ? `${stats.join(' · ')}<br>` : ''}
+                ${items.length ? `Itens: ${items.join(', ')}<br>` : ''}
+                ${flags.join('<br>')}
+            `;
+        }
+
         function createBaseSlot(card, type, index) {
             const slot = document.createElement('div');
             slot.className = `base-slot ${type} ${card ? 'has-card' : ''}`;
-            
+
             if (card) {
-                let equippedItems = '';
-                if (card.equipped_items && card.equipped_items.length > 0) {
-                    equippedItems = `<div class="equipped-items">⚔️🛡️${card.equipped_items.length}</div>`;
-                }
-                
+                // No campo fica só o ícone e a vida; o resto aparece no hover/clique.
                 slot.innerHTML = `
-                    <div style="font-size: 16px;">${getTypeIcon(card.type)}</div>
-                    <strong>${escapeHtml((card.name || '').substring(0, 8))}</strong>
-                    ${card.life ? `<small>❤️${card.life}</small>` : ''}
-                    ${card.attack ? `<small>⚔️${card.attack}</small>` : ''}
-                    ${equippedItems}
-                    <div class="card-tooltip">
-                        <strong>${escapeHtml(card.name)}</strong><br>
-                        Tipo: ${escapeHtml(card.type)}<br>
-                        ${escapeHtml(card.description)}<br>
-                        ${card.life ? `Vida: ${card.life}` : ''}
-                        ${card.attack ? ` | Ataque: ${card.attack}` : ''}
-                        ${card.blocked ? '<br><span style="color: #ff4444;">🚫 BLOQUEADO</span>' : ''}
-                    </div>
+                    <div class="slot-emoji">${getTypeIcon(card.type)}</div>
+                    ${card.life != null ? `<div class="slot-life">❤️ ${escapeHtml(card.life)}</div>` : ''}
+                    <div class="card-tooltip">${cardTooltipHtml(card)}</div>
                 `;
+                slot.addEventListener('click', function(e) {
+                    e.stopPropagation();
+                    document.querySelectorAll('.base-slot.is-inspecting').forEach(el => {
+                        if (el !== slot) el.classList.remove('is-inspecting');
+                    });
+                    slot.classList.toggle('is-inspecting');
+                });
             } else {
-                let placeholder = 'Vazio';
-                if (type === 'attack') placeholder = '⚔️';
-                else if (type === 'defense') placeholder = '🛡️';
-                slot.innerHTML = placeholder;
+                slot.innerHTML = type === 'attack' ? '⚔️' : (type === 'defense' ? '🛡️' : '—');
             }
-            
+
             return slot;
         }
+
+        document.addEventListener('click', function() {
+            document.querySelectorAll('.base-slot.is-inspecting').forEach(el => {
+                el.classList.remove('is-inspecting');
+            });
+        });
         
         function getTypeIcon(type) {
             const icons = {
@@ -547,6 +692,19 @@ body { padding: 0; }
             return icons[type] || '📦';
         }
         
+        function showDeckInfo() {
+            const count = gameState ? (gameState.deck_count || 0) : 0;
+            Swal.fire({
+                icon: 'info',
+                title: '📚 Monte',
+                html: `Restam <strong style="color:#ffd700">${count}</strong> carta(s) no monte.<br>
+                       <span style="color:#a39bb8;font-size:.85rem">A ordem e as cartas do monte são secretas.</span>`,
+                background: '#1a1a2e',
+                color: '#fff',
+                confirmButtonColor: '#ffd700'
+            });
+        }
+
         function showGraveyard() {
             if (!gameState || gameState.graveyard_count === 0) {
                 Swal.fire({
@@ -688,6 +846,239 @@ body { padding: 0; }
             `;
         }
         
+        function requestChatHistory() {
+            if (socket && socket.connected) {
+                socket.emit('get_chat_history', { game_id: gameId });
+            }
+        }
+
+        function initSpectatorChat() {
+            chatContainer = document.getElementById('chat-container');
+            chatMessagesContainer = document.getElementById('chat-messages');
+            chatInput = document.getElementById('chat-input');
+            if (!chatContainer || !chatMessagesContainer || !chatInput) return;
+
+            const sendBtn = document.getElementById('chat-send-btn');
+            const header = document.getElementById('chat-header');
+            const minimizeBtn = document.getElementById('chat-minimize-btn');
+
+            sendBtn.addEventListener('click', sendChatMessage);
+            chatInput.addEventListener('keypress', function(e) {
+                if (e.key === 'Enter') sendChatMessage();
+            });
+            header.addEventListener('click', function(e) {
+                if (chatSuppressClick) { chatSuppressClick = false; return; }
+                if (e.target !== minimizeBtn) toggleSpectatorChatMinimize();
+            });
+            minimizeBtn.addEventListener('click', function(e) {
+                e.stopPropagation();
+                chatSuppressClick = false;
+                toggleSpectatorChatMinimize();
+            });
+
+            try {
+                if (localStorage.getItem(`chat_minimized_${gameId}`) === 'true') {
+                    toggleSpectatorChatMinimize();
+                }
+            } catch (e) {}
+
+            initSpectatorChatDrag();
+            requestChatHistory();
+        }
+
+        function clampSpectatorChatToViewport() {
+            if (!chatContainer || !chatContainer.style.left || !chatContainer.style.top) return;
+            const rect = chatContainer.getBoundingClientRect();
+            const x = Math.min(Math.max(8, rect.left), Math.max(8, window.innerWidth - rect.width - 8));
+            const y = Math.min(Math.max(8, rect.top), Math.max(8, window.innerHeight - rect.height - 8));
+            chatContainer.style.left = `${x}px`;
+            chatContainer.style.top = `${y}px`;
+        }
+
+        function initSpectatorChatDrag() {
+            const header = document.getElementById('chat-header');
+            if (!chatContainer || !header) return;
+            const posKey = `chat_pos_${gameId}`;
+
+            function setPosition(x, y) {
+                const rect = chatContainer.getBoundingClientRect();
+                const maxX = Math.max(8, window.innerWidth - rect.width - 8);
+                const maxY = Math.max(8, window.innerHeight - rect.height - 8);
+                const safeX = Math.min(Math.max(8, x), maxX);
+                const safeY = Math.min(Math.max(8, y), maxY);
+                chatContainer.style.left = `${safeX}px`;
+                chatContainer.style.top = `${safeY}px`;
+                chatContainer.style.right = 'auto';
+                chatContainer.style.bottom = 'auto';
+                return { x: safeX, y: safeY };
+            }
+
+            function savePosition() {
+                try {
+                    localStorage.setItem(posKey, JSON.stringify({
+                        x: parseFloat(chatContainer.style.left),
+                        y: parseFloat(chatContainer.style.top)
+                    }));
+                } catch (e) {}
+            }
+
+            try {
+                const saved = JSON.parse(localStorage.getItem(posKey) || 'null');
+                if (saved && Number.isFinite(saved.x) && Number.isFinite(saved.y)) {
+                    requestAnimationFrame(() => setPosition(saved.x, saved.y));
+                }
+            } catch (e) {}
+
+            header.addEventListener('pointerdown', function(e) {
+                if (e.target.closest('#chat-minimize-btn')) return;
+                if (e.pointerType === 'mouse' && e.button !== 0) return;
+                const rect = chatContainer.getBoundingClientRect();
+                chatSuppressClick = false;
+                const pos = setPosition(rect.left, rect.top);
+                chatDragState = {
+                    pointerId: e.pointerId, startX: e.clientX, startY: e.clientY,
+                    left: pos.x, top: pos.y, moved: false
+                };
+                header.classList.add('is-dragging');
+                chatContainer.classList.add('is-dragging');
+                try { header.setPointerCapture(e.pointerId); } catch (err) {}
+            });
+
+            header.addEventListener('pointermove', function(e) {
+                const state = chatDragState;
+                if (!state || e.pointerId !== state.pointerId) return;
+                const dx = e.clientX - state.startX;
+                const dy = e.clientY - state.startY;
+                if (!state.moved && Math.abs(dx) + Math.abs(dy) > 5) state.moved = true;
+                if (state.moved) setPosition(state.left + dx, state.top + dy);
+            });
+
+            function finishDrag(e) {
+                const state = chatDragState;
+                if (!state || (e && e.pointerId !== state.pointerId)) return;
+                chatDragState = null;
+                header.classList.remove('is-dragging');
+                chatContainer.classList.remove('is-dragging');
+                try { header.releasePointerCapture(state.pointerId); } catch (err) {}
+                if (state.moved) {
+                    chatSuppressClick = true;
+                    setTimeout(() => { chatSuppressClick = false; }, 300);
+                    savePosition();
+                }
+            }
+            header.addEventListener('pointerup', finishDrag);
+            header.addEventListener('pointercancel', finishDrag);
+            window.addEventListener('resize', function() {
+                if (chatContainer.style.left && chatContainer.style.top) {
+                    setPosition(parseFloat(chatContainer.style.left), parseFloat(chatContainer.style.top));
+                }
+            });
+        }
+
+        function toggleSpectatorChatMinimize() {
+            if (!chatContainer) return;
+            const messages = document.getElementById('chat-messages');
+            const inputArea = document.getElementById('chat-input-area');
+            const btn = document.getElementById('chat-minimize-btn');
+            isChatMinimized = !isChatMinimized;
+            messages.style.display = isChatMinimized ? 'none' : 'flex';
+            inputArea.style.display = isChatMinimized ? 'none' : 'flex';
+            btn.textContent = isChatMinimized ? '+' : '−';
+            chatContainer.classList.toggle('is-minimized', isChatMinimized);
+            try { localStorage.setItem(`chat_minimized_${gameId}`, String(isChatMinimized)); } catch (e) {}
+            if (!isChatMinimized) {
+                chatUnread = 0;
+                updateChatCount();
+            }
+            setTimeout(() => {
+                clampSpectatorChatToViewport();
+                if (!isChatMinimized) scrollChatToBottom();
+            }, 100);
+        }
+
+        function sendChatMessage() {
+            const message = chatInput.value.trim();
+            if (!message) return;
+            socket.emit('send_chat_message', { game_id: gameId, message: message });
+            chatInput.value = '';
+            chatInput.focus();
+        }
+
+        function updateChatCount() {
+            const count = document.getElementById('chat-count');
+            if (!count) return;
+            count.textContent = String(chatUnread);
+            count.classList.toggle('new-message', chatUnread > 0);
+        }
+
+        function scrollChatToBottom() {
+            if (!chatMessagesContainer || isChatMinimized) return;
+            chatMessagesContainer.scrollTop = chatMessagesContainer.scrollHeight;
+        }
+
+        function openAttackReport(reportId) {
+            fetch(`/api/games/${gameId}/attack-report/${encodeURIComponent(reportId)}`)
+                .then(response => response.json().catch(() => ({})).then(data => ({ code: response.status, data })))
+                .then(({ code, data }) => {
+                    if (!data.success) {
+                        Swal.fire({
+                            icon: 'error', title: 'Não foi possível abrir o relatório',
+                            text: data.message || `Erro ${code}`, background: '#1a1a2e', color: '#fff'
+                        });
+                        return;
+                    }
+                    Swal.fire({
+                        title: `⚔️ ${escapeHtml(data.attacker)} → ${escapeHtml(data.target)}`,
+                        html: data.html,
+                        width: 'min(760px, calc(100vw - 24px))',
+                        background: '#1a1a2e', color: '#fff', confirmButtonColor: '#ffd700'
+                    });
+                })
+                .catch(() => {
+                    Swal.fire({
+                        icon: 'error', title: 'Erro ao carregar o relatório',
+                        background: '#1a1a2e', color: '#fff'
+                    });
+                });
+        }
+
+        function addChatMessage(username, message, timestamp, isSystem = false, detail = null) {
+            if (!chatMessagesContainer) return;
+
+            const div = document.createElement('div');
+            div.className = `chat-message ${isSystem ? 'system' : 'user'}`;
+            if (isSystem) {
+                div.innerHTML = `<span class="message">📢 ${escapeHtml(message)}</span>`;
+            } else {
+                const own = username === currentUsername;
+                div.innerHTML = `
+                    <span class="username" style="${own ? 'color:#4CAF50;' : ''}">${escapeHtml(username)}</span>
+                    <span class="message">${escapeHtml(message)}</span>
+                `;
+            }
+            if (timestamp) {
+                const time = document.createElement('span');
+                time.className = 'timestamp';
+                time.textContent = timestamp;
+                div.appendChild(time);
+            }
+            if (detail && detail.kind === 'attack' && detail.report_id) {
+                div.classList.add('attack-report');
+                div.title = 'Clique para ver detalhes do ataque';
+                div.addEventListener('click', function(e) {
+                    e.stopPropagation();
+                    openAttackReport(detail.report_id);
+                });
+            }
+            chatMessagesContainer.appendChild(div);
+
+            if (!isSystem && username !== currentUsername && isChatMinimized) {
+                chatUnread++;
+                updateChatCount();
+            }
+            scrollChatToBottom();
+        }
+
         function exitSpectate() {
             Swal.fire({
                 title: 'Sair do modo espectador?',
@@ -706,6 +1097,7 @@ body { padding: 0; }
             });
         }
         
+        initSpectatorChat();
         setInterval(requestGameState, 3000);
     </script>
 </body>

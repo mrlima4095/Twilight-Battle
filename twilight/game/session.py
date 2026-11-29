@@ -166,6 +166,8 @@ def enforce_turn_timeout() -> list:
         if (game.player_data.get(current) or {}).get('is_bot'):
             continue
         try:
+            # Timeout também conta como turno concluído para não travar a preparação.
+            game.register_action(current, 'end_turn')
             game.next_turn()
             game.last_action_at = time.time()
         except Exception:

@@ -26,7 +26,7 @@ def censor_text(text):
     return PROFANITY_RE.sub('***', text)
 
 
-def add_chat_message(game_id, username, message, is_system=False):
+def add_chat_message(game_id, username, message, is_system=False, detail=None):
     if game_id not in chat_messages:
         # deque com teto: sem copiar a lista a cada mensagem.
         chat_messages[game_id] = deque(maxlen=MAX_CHAT_MESSAGES)
@@ -35,17 +35,22 @@ def add_chat_message(game_id, username, message, is_system=False):
     if not is_system:
         final_message = censor_text(message)
 
-    chat_messages[game_id].append({
+    entry = {
         'username': username,
         'message': final_message,
         'timestamp': now_sp_str('%H:%M:%S'),
         'is_system': is_system
-    })
+    }
+    if detail:
+        # Só metadados leves (ex.: report_id). O conteúdo vem por HTTP, filtrado.
+        entry['detail'] = detail
+
+    chat_messages[game_id].append(entry)
 
     return final_message
 
 
-def broadcast_system_message(game_id, message, fog_message=None):
+def broadcast_system_message(game_id, message, fog_message=None, detail=None):
     """
     Envia mensagem de sistema para a sala.
     Com Névoa de Guerra (fog_of_war), se fog_message for passado, usa ela
@@ -59,11 +64,14 @@ def broadcast_system_message(game_id, message, fog_message=None):
     if fog_message is not None and 'fog_of_war' in (getattr(game, 'modifiers', None) or []):
         public = fog_message
 
-    add_chat_message(game_id, 'Sistema', public, is_system=True)
+    add_chat_message(game_id, 'Sistema', public, is_system=True, detail=detail)
 
-    socketio.emit('chat_message', {
+    payload = {
         'username': 'Sistema',
         'message': public,
         'timestamp': now_sp_str('%H:%M:%S'),
         'is_system': True
-    }, room=game_id)
+    }
+    if detail:
+        payload['detail'] = detail
+    socketio.emit('chat_message', payload, room=game_id)

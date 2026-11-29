@@ -1,0 +1,119 @@
+"""Preparação por turno completo e ajustes de UI/textos amigáveis."""
+from pathlib import Path
+
+from flask import request
+
+from twilight.cards.definitions import CARDS
+from twilight.game.attack_reports import _friendly_type
+from twilight.game.engine import Game
+from twilight.sockets import handlers
+from twilight.state import games
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def _user(app, username):
+    client = app.test_client()
+    r = client.post('/api/register', json={
+        'username': username, 'password': 'pass1234',
+    })
+    assert r.get_json()['success'] is True
+    return client
+
+
+def _create_game(client, **extra):
+    payload = {'max_players': 2, **extra}
+    r = client.post('/api/create-game', json=payload)
+    assert r.status_code == 200
+    return r.get_json()['game_id']
+
+
+def test_preparation_ends_only_after_every_player_ends_a_turn():
+    game = Game('PREPTEST1', 'host', {'max_players': 2})
+    game.add_player('sid-host', 'host')
+    game.add_player('sid-bot', 'bot')
+
+    # Comprar/jogar uma carta isolada não conclui a preparação.
+    assert game.register_action('host', 'draw') is False
+    assert game.first_round is True
+
+    # Passar o turno conta mesmo sem nenhuma ação.
+    assert game.register_action('host', 'end_turn') is False
+    assert game.players_acted == {'host'}
+    assert game.first_round is True
+
+    assert game.register_action('bot', 'end_turn') is True
+    assert game.first_round is False
+    assert game.attacks_blocked is False
+
+
+def test_socket_end_turn_advances_preparation_without_any_action(app, monkeypatch):
+    client = _user(app, 'prep_host_9')
+    host = 'prep_host_9'
+    bot = 'prep_bot_9'
+    _user(app, bot)
+    game_id = _create_game(client)
+    game = games[game_id]
+    game.add_player('sid-prep-host', host)
+    game.add_player('sid-prep-bot', bot)
+    game.socket_to_username['sid-prep-host'] = host
+    game.socket_to_username['sid-prep-bot'] = bot
+    monkeypatch.setattr('twilight.routes.games.schedule_bot_turn', lambda *a, **k: None)
+    monkeypatch.setattr('twilight.game.ai.schedule_bot_turn', lambda *a, **k: None)
+    assert client.post(f'/start-game/{game_id}').get_json()['success'] is True
+
+    emitted = {}
+    users = iter([host, bot])
+
+    def fake_emit(event, data=None, **kwargs):
+        emitted.setdefault(event, []).append(data)
+
+    monkeypatch.setattr(handlers, 'get_current_user', lambda: next(users))
+    monkeypatch.setattr(handlers, 'emit', fake_emit)
+    monkeypatch.setattr(handlers, 'join_room', lambda *a, **k: None)
+    monkeypatch.setattr(handlers, 'leave_room', lambda *a, **k: None)
+    monkeypatch.setattr(handlers, 'update_user_game', lambda *a, **k: None)
+    monkeypatch.setattr(handlers, 'clear_user_game', lambda *a, **k: None)
+    monkeypatch.setattr(handlers, 'broadcast_system_message', lambda *a, **k: None)
+
+    for sid in ('sid-prep-host', 'sid-prep-bot'):
+        with app.test_request_context('/'):
+            request.sid = sid
+            handlers.handle_player_action({'game_id': game_id, 'action': 'end_turn'})
+
+    assert game.first_round is False
+    assert game.attacks_blocked is False
+    assert game.players_acted == {host, bot}
+    assert emitted['first_round_ended'][0]['message'].startswith('🎉 PREPARAÇÃO CONCLUÍDA')
+
+
+def test_equipment_descriptions_do_not_mention_player_slots():
+    for card_id in (
+        'capacete_sentinela', 'calcas_marcha', 'botas_andarilho',
+        'botas_guerra', 'manto_eclipse', 'espada_madeira', 'espada_ferro',
+        'katana', 'centauro',
+    ):
+        description = CARDS[card_id]['description'].lower()
+        assert 'jogador' not in description, card_id
+    assert '+180 vida' in CARDS['capacete_sentinela']['description']
+
+
+def test_create_room_menu_has_no_spectator_toggle_and_better_layout():
+    html = (ROOT / 'templates' / 'index.html').read_text()
+    assert 'create-creator-spectator' not in html
+    assert 'creator_spectator' not in html
+    assert 'config-section-title' in html
+    assert 'config-card' in html
+    assert 'grid-template-columns: repeat(2, minmax(0, 1fr))' in html
+
+
+def test_friendly_type_labels_reach_ui_and_reports():
+    assert _friendly_type('creature') == 'Criatura'
+    assert _friendly_type('trap') == 'Armadilha'
+    assert _friendly_type('weapon') == 'Arma'
+    assert _friendly_type(None) == 'Carta'
+
+    for name in ('game.html', 'spectate.html'):
+        html = (ROOT / 'templates' / 'game' / name).read_text()
+        assert 'creature: \'Criatura\'' in html
+        assert 'function friendlyType(type)' in html

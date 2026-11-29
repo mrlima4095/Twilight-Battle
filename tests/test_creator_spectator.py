@@ -188,5 +188,6 @@ def test_templates_expose_creator_spectator_controls(app):
     ):
         assert marker in game_html
 
+    # A escolha de assistir sem jogar agora é feita só dentro da sala.
     index_html = host.get('/').get_data(as_text=True)
-    assert 'id="create-creator-spectator"' in index_html
+    assert 'id="create-creator-spectator"' not in index_html

@@ -835,15 +835,22 @@ class Game:
         used = self.turn_actions_used[username][action]
     
     def register_action(self, username, action_type):
-        """Registra que um jogador realizou uma ação na primeira rodada"""
-        if self.first_round and action_type not in ['attack', 'end_turn', 'prophet_curse']:
-            self.players_acted.add(username)
+        """Contabiliza o turno concluído de cada jogador na preparação.
 
-            if len(self.players_acted) >= len(self.players):
-                self.first_round = False
-                self.attacks_blocked = False
-                return True
-        
+        A preparação só termina quando todos os jogadores fecharam um turno
+        completo. Uma única ação (comprar/jogar uma carta) não basta, e quem
+        termina o turno sem fazer nada também é contado — assim a sala nunca
+        fica travada em "Preparação".
+        """
+        if not self.first_round or action_type != 'end_turn':
+            return False
+
+        self.players_acted.add(username)
+        if len(self.players_acted) >= len(self.players):
+            self.first_round = False
+            self.attacks_blocked = False
+            return True
+
         return False
 
     def process_burn_effects(self):

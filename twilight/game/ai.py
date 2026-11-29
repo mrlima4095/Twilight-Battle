@@ -11,6 +11,7 @@ import time
 from typing import Any, Optional
 
 from twilight.extensions import socketio
+from twilight.game.attack_reports import capture_context, create_report, display_name
 from twilight.game.chat import broadcast_system_message
 from twilight.game.lobby import emit_lobby_update, lobby_players, normalize_bot_difficulty
 from twilight.game.rituals import RitualManager
@@ -749,11 +750,12 @@ def _run_one_action(game, bot: str, step: dict) -> tuple[bool, Optional[dict], s
     params = step.get("params") or {}
     result = None
     log = ""
+    actor = display_name(game, bot)
 
     if action == "draw":
         result = game.draw_card(bot)
         if result and result.get("success"):
-            log = f"📥 {bot} comprou uma carta"
+            log = f"📥 {actor} comprou uma carta"
     elif action == "play_card":
         result = game.play_card(
             bot,
@@ -766,9 +768,9 @@ def _run_one_action(game, bot: str, step: dict) -> tuple[bool, Optional[dict], s
             if getattr(game, "has_fog", lambda: False)():
                 pos = params.get("position_type") or "campo"
                 where = {"attack": "no ataque", "defense": "na defesa", "equipment": "no equipamento"}.get(pos, "no campo")
-                log = f"🎴 {bot} jogou uma carta {where} (névoa)"
+                log = f"🎴 {actor} jogou uma carta {where} (névoa)"
             else:
-                log = f"🎴 {bot} jogou {name}"
+                log = f"🎴 {actor} jogou {name}"
     elif action == "equip_item":
         result = game.equip_item_to_creature(
             bot,
@@ -777,10 +779,10 @@ def _run_one_action(game, bot: str, step: dict) -> tuple[bool, Optional[dict], s
         )
         if result and result.get("success"):
             if getattr(game, "has_fog", lambda: False)():
-                log = f"🔰 {bot} equipou um item (névoa)"
+                log = f"🔰 {actor} equipou um item (névoa)"
             else:
                 log = (
-                    f"🔰 {bot} equipou {result.get('item', 'um item')} "
+                    f"🔰 {actor} equipou {result.get('item', 'um item')} "
                     f"em {result.get('creature', 'uma criatura')}"
                 )
     elif action == "swap_positions":
@@ -790,21 +792,21 @@ def _run_one_action(game, bot: str, step: dict) -> tuple[bool, Optional[dict], s
             params.get("pos2_type"), params.get("pos2_index"),
         )
         if result and result.get("success"):
-            log = f"🔄 {bot} trocou posições de cartas"
+            log = f"🔄 {actor} trocou posições de cartas"
     elif action == "toggle_time":
         result = game.toggle_time_of_day(bot)
         if result and result.get("success"):
-            log = f"🔥 {bot} usou a Fênix (ciclo → {result.get('new_time', '?')})"
+            log = f"🔥 {actor} usou a Fênix (ciclo → {result.get('new_time', '?')})"
     elif action == "call_centaurs":
         result = game.call_centaurs(bot)
         if result and result.get("success"):
-            log = f"🐎 {bot} chamou centauros ({result.get('centaurs_collected', 0)})"
+            log = f"🐎 {actor} chamou centauros ({result.get('centaurs_collected', 0)})"
     elif action == "prophet_curse":
         result = game.prophet_curse(
             bot, params.get("target_player_id"), params.get("target_card_id")
         )
         if result and result.get("success"):
-            log = "🔮 " + bot + " usou a Maldição do Profeta"
+            log = f"🔮 {actor} usou a Maldição do Profeta"
     elif action == "cast_spell":
         result = game.cast_spell(
             bot,
@@ -814,42 +816,45 @@ def _run_one_action(game, bot: str, step: dict) -> tuple[bool, Optional[dict], s
         )
         if result and result.get("success"):
             spell = (result.get("spell") or {}).get("name", "um feitiço")
-            log = f"✨ {bot} usou {spell}"
+            log = f"✨ {actor} usou {spell}"
     elif action == "revive":
         result = game.revive_from_graveyard(bot, params.get("card_id"))
         if result and result.get("success"):
-            log = f"🔄 {bot} reviveu uma carta do cemitério"
+            log = f"🔄 {actor} reviveu uma carta do cemitério"
     elif action == "ritual":
         result = game.perform_ritual(
             bot, params.get("ritual_id"), params.get("target_player_id")
         )
         if result and result.get("success"):
-            log = f"🕯️ {bot} realizou um ritual"
+            log = f"🕯️ {actor} realizou um ritual"
     elif action == "oracle":
         result = game.perform_oracle(bot, params.get("target_id"))
         if result and result.get("success"):
-            log = f"👁️ {bot} usou o Oráculo"
+            log = f"👁️ {actor} usou o Oráculo"
     elif action == "flip_card":
         result = game.flip_card(
             bot, params.get("position_type"), params.get("position_index")
         )
         if result and result.get("success"):
-            log = f"🔄 {bot} revelou uma carta"
+            log = f"🔄 {actor} revelou uma carta"
     elif action == "attack":
-        result = game.attack(bot, params.get("target_id"))
+        target_id = params.get("target_id")
+        context = capture_context(game, bot, target_id)
+        result = game.attack(bot, target_id)
         if result and result.get("success"):
-            tname = result.get("target_name", "oponente")
-            dmg = result.get("damage_to_player", 0)
+            attacker_name = actor
+            tname = result.get("target_name") or display_name(game, target_id) or "oponente"
             if getattr(game, "has_fog", lambda: False)():
-                log = f"⚔️ {bot} atacou {tname} sob a névoa"
+                log = f"⚔️ {attacker_name} atacou {tname} sob a névoa"
             else:
-                log = f"⚔️ {bot} atacou {tname} (dano {dmg})"
-            broadcast_system_message(game.game_id, log)
+                log = f"⚔️ {attacker_name} atacou {tname}"
+            detail = create_report(game, bot, target_id, result, context=context)
+            broadcast_system_message(game.game_id, log, detail=detail)
     elif action == "end_turn":
         game.next_turn()
         nxt = game.players[game.current_turn]
         result = {"success": True, "next_turn": nxt}
-        log = f"➡️ {bot} passou o turno → {nxt}"
+        log = f"➡️ {actor} passou o turno → {display_name(game, nxt)}"
     else:
         return False, {"success": False, "message": f"ação desconhecida: {action}"}, ""
 
@@ -907,16 +912,15 @@ def run_bot_turn(game_id: str) -> None:
 
         ok, result, log = _run_one_action(game, bot, step)
         if ok and result:
-            if step.get("action") != "end_turn":
-                ended = game.register_action(bot, step["action"])
-                if ended:
-                    socketio.emit(
-                        "first_round_ended",
-                        {
-                            "message": "🎉 PRIMEIRA RODADA CONCLUÍDA! Todos já jogaram, ataques liberados!"
-                        },
-                        room=game_id,
-                    )
+            ended = game.register_action(bot, step["action"])
+            if ended:
+                socketio.emit(
+                    "first_round_ended",
+                    {
+                        "message": "🎉 PREPARAÇÃO CONCLUÍDA! Todos terminaram o turno, ataques liberados!"
+                    },
+                    room=game_id,
+                )
             _emit_action(game, bot, step["action"], result, log)
             if log and step.get("action") != "attack":
                 # attack já broadcastou

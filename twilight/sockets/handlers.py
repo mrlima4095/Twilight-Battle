@@ -11,6 +11,7 @@ from twilight.auth.service import (
     update_user_game,
 )
 from twilight.extensions import socketio
+from twilight.game.attack_reports import capture_context, create_report, display_name
 from twilight.game.chat import add_chat_message, broadcast_system_message
 from twilight.game.lobby import emit_lobby_update, lobby_payload, lobby_players
 from twilight.game.session import close_game
@@ -762,41 +763,28 @@ def handle_player_action(data):
                     log_message = f"🎴 {player_name} jogou {card_name}"
 
         elif action == 'attack':
-            result = game.attack(player_name, params['target_id'])
+            target_id = params['target_id']
+            context = capture_context(game, player_name, target_id)
+            result = game.attack(player_name, target_id)
             if result and result.get('success'):
-                target_name = result.get('target_name', 'um oponente')
-                damage = result.get('damage_to_player', 0)
-                total = result.get('total_attack', damage)
-                life_left = result.get('target_life')
+                attacker_name = display_name(game, player_name)
+                target_name = result.get('target_name') or display_name(game, target_id) or 'um oponente'
                 # Dados públicos só para a animação de dano na carta do alvo.
                 # Mesmo sob névoa todos precisam saber quem mudou de vida.
-                result['visual_damage'] = damage
+                result['visual_damage'] = result.get('damage_to_player', 0)
                 result['visual_target'] = result.get('target')
                 result['visual_target_name'] = target_name
                 if result.get('attack_cancelled'):
-                    log_message = f"⚔️ {player_name} atacou {target_name}, mas o ataque foi cancelado!"
+                    log_message = f"⚔️ {attacker_name} atacou {target_name}, mas o ataque foi cancelado!"
                 elif result.get('damage_reflected'):
-                    if fog:
-                        log_message = (
-                            f"🪞 {player_name} atacou {target_name} e o dano foi refletido!"
-                        )
-                    else:
-                        log_message = (
-                            f"🪞 {player_name} atacou {target_name} e o dano foi refletido "
-                            f"({result.get('reflected_damage', total)})!"
-                        )
+                    log_message = f"⚔️ {attacker_name} atacou {target_name} e o dano foi refletido!"
+                elif fog:
+                    log_message = f"⚔️ {attacker_name} atacou {target_name} sob a névoa"
                 else:
-                    if fog:
-                        # sem poder, dano e vida — a névoa cobre o resultado público
-                        log_message = f"⚔️ {player_name} atacou {target_name} sob a névoa"
-                    else:
-                        life_txt = f" → ❤️{life_left}" if life_left is not None else ""
-                        log_message = (
-                            f"⚔️ {player_name} atacou {target_name} "
-                            f"(poder {total}, dano {damage}){life_txt}"
-                        )
-                # Sempre no chat da sala (todos veem sem Swal)
-                broadcast_system_message(game_id, log_message)
+                    log_message = f"⚔️ {attacker_name} atacou {target_name}"
+                detail = create_report(game, player_name, target_id, result, context=context)
+                # Sempre no chat da sala (todos veem sem Swal); detalhes vão por HTTP.
+                broadcast_system_message(game_id, log_message, detail=detail)
 
         elif action == 'equip_item':
             result = game.equip_item_to_creature(player_name, params['item_card_id'], params['creature_card_id'])
@@ -922,16 +910,15 @@ def handle_player_action(data):
         if result and result.get('success'):
             # Atividade: alimenta o timeout de turno do reaper
             game.last_action_at = time.time()
-            # Registrar ação para primeira rodada (exceto end_turn)
-            first_round_ended = False
-            if action != 'end_turn':
-                first_round_ended = game.register_action(player_name, action)
+            # A preparação termina quando cada jogador conclui um turno,
+            # inclusive quem não fez nenhuma jogada.
+            first_round_ended = game.register_action(player_name, action)
             
             if first_round_ended:
                 result['first_round_ended'] = True
                 # Notificar todos que a primeira rodada terminou
                 emit('first_round_ended', {
-                    'message': '🎉 PRIMEIRA RODADA CONCLUÍDA! Todos já jogaram, ataques liberados!'
+                    'message': '🎉 PREPARAÇÃO CONCLUÍDA! Todos terminaram o turno, ataques liberados!'
                 }, room=game_id)
             
             # Resultado público sob névoa: os detalhes de combate (poder, dano,

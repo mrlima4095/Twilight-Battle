@@ -5,6 +5,7 @@ import time
 
 from flask import Blueprint, jsonify, request
 
+from twilight.auth.admin import is_admin
 from twilight.auth.service import get_current_user, login_required
 from twilight.cards.definitions import MODIFIERS
 from twilight.extensions import socketio
@@ -16,6 +17,7 @@ from twilight.game.ai import (
     remove_all_bots,
     schedule_bot_turn,
 )
+from twilight.game.attack_reports import get_report, render_report_html
 from twilight.game.chat import broadcast_system_message
 from twilight.game.engine import Game
 from twilight.game.lobby import (
@@ -377,6 +379,32 @@ def update_game_config(game_id):
     broadcast_system_message(game_id, message)
     payload = emit_lobby_update(game, message)
     return jsonify({'success': True, 'message': message, **payload})
+
+
+@bp.route('/api/games/<game_id>/attack-report/<report_id>')
+def attack_report(game_id, report_id):
+    """Detalhes do ataque, filtrados para quem está perguntando."""
+    username = get_current_user()
+    if not username:
+        return jsonify({'success': False, 'message': 'Usuário não autenticado'}), 401
+
+    game = games.get(game_id)
+    if not game:
+        return jsonify({'success': False, 'message': 'Sala não encontrada'}), 404
+
+    if username not in (getattr(game, 'player_data', {}) or {}) and not is_admin(username):
+        return jsonify({'success': False, 'message': 'Você não está nesta sala'}), 403
+
+    report = get_report(report_id, game_id)
+    if not report:
+        return jsonify({'success': False, 'message': 'Relatório não encontrado'}), 404
+
+    return jsonify({
+        'success': True,
+        'attacker': report['attacker_name'],
+        'target': report['target_name'],
+        'html': render_report_html(report, username, is_admin(username)),
+    })
 
 
 @bp.route('/api/check-start-permission/<game_id>')
