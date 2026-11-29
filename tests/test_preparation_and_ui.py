@@ -107,6 +107,18 @@ def test_create_room_menu_has_no_spectator_toggle_and_better_layout():
     assert 'grid-template-columns: repeat(2, minmax(0, 1fr))' in html
 
 
+def test_lobby_modifier_edits_survive_lobby_updates():
+    html = (ROOT / 'templates' / 'game' / 'game.html').read_text()
+    for marker in (
+        'let lobbyModifiersDirty',
+        'function applyLobbyModifiers(data)',
+        "checkbox.addEventListener('change'",
+        "typeof data.is_creator === 'boolean'",
+        'data.creator === currentUsername',
+    ):
+        assert marker in html
+
+
 def test_friendly_type_labels_reach_ui_and_reports():
     assert _friendly_type('creature') == 'Criatura'
     assert _friendly_type('trap') == 'Armadilha'

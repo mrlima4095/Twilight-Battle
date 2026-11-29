@@ -1282,6 +1282,8 @@ body::before {
         const BOT_DIFFICULTY_LABELS = { easy: 'Fácil', normal: 'Normal', hard: 'Difícil' };
         let lobbyModifierCatalog = [];
         let lobbySelectedModifiers = [];
+        let lobbySavedModifiers = [];
+        let lobbyModifiersDirty = false;
 
         function renderLobbyModifiers() {
             const list = document.getElementById('lobby-modifiers-list');
@@ -1299,8 +1301,30 @@ body::before {
                 const text = document.createElement('span');
                 text.textContent = `${mod.icon || ''} ${mod.name}`.trim();
                 label.appendChild(text);
+                checkbox.addEventListener('change', function() {
+                    lobbySelectedModifiers = Array.from(
+                        list.querySelectorAll('input:checked')
+                    ).map(item => item.value);
+                    lobbyModifiersDirty =
+                        lobbySelectedModifiers.join('|') !== lobbySavedModifiers.join('|');
+                });
                 list.appendChild(label);
             });
+        }
+
+        function applyLobbyModifiers(data) {
+            if (!data || !Array.isArray(data.modifiers)) return;
+            const incoming = data.modifiers.slice();
+            // Não deixa um "lobby_updated" descartar mods que o dono acabou de marcar
+            // e ainda não salvou. Depois do POST bem-sucedido a seleção coincide e
+            // volta a ficar sincronizada com o servidor.
+            if (lobbyModifiersDirty && incoming.join('|') !== lobbySelectedModifiers.join('|')) {
+                return;
+            }
+            lobbySelectedModifiers = incoming;
+            lobbySavedModifiers = incoming;
+            lobbyModifiersDirty = false;
+            renderLobbyModifiers();
         }
 
         function loadLobbyModifiers() {
@@ -1319,6 +1343,8 @@ body::before {
             const modifiers = Array.from(
                 document.querySelectorAll('#lobby-modifiers-list input:checked')
             ).map(checkbox => checkbox.value);
+            lobbySelectedModifiers = modifiers.slice();
+            lobbyModifiersDirty = modifiers.join('|') !== lobbySavedModifiers.join('|');
             if (status) status.textContent = 'Salvando configs...';
             fetch(`/api/games/${gameId}/config`, {
                 method: 'POST',
@@ -1368,16 +1394,18 @@ body::before {
                 viewerIsSpectator = data.creator === currentUsername && creatorSpectator;
             }
             if (toggle && hasSpectatorFlag) toggle.checked = creatorSpectator;
-            const hostControlsVisible = !!(data.is_creator && !data.started);
+            // O payload do endpoint de configs não traz is_creator; usa creator como fallback
+            // para o painel não desaparecer logo após salvar.
+            const isCreator = typeof data.is_creator === 'boolean'
+                ? data.is_creator
+                : data.creator === currentUsername;
+            const hostControlsVisible = !!(isCreator && !data.started);
             if (panel) panel.style.display = hostControlsVisible ? 'block' : 'none';
             if (guestHint) guestHint.style.display = hostControlsVisible ? 'none' : 'block';
             if (maxSelect && Number.isFinite(data.max_players)) {
                 maxSelect.value = String(data.max_players);
             }
-            if (Array.isArray(data.modifiers)) {
-                lobbySelectedModifiers = data.modifiers.slice();
-                renderLobbyModifiers();
-            }
+            applyLobbyModifiers(data);
             if (info) {
                 const spectators = Array.isArray(data.spectators) ? data.spectators.length : 0;
                 info.textContent = `${players}/${max} jogadores · ${slots} vaga(s) livre(s)`
