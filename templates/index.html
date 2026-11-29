@@ -134,19 +134,24 @@ body::before {
 
 .user-chip {
   display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  flex-wrap: wrap; min-width: 0;
   padding: 12px 14px; border-radius: var(--radius-sm);
   background: linear-gradient(135deg, rgba(240,193,75,.1), rgba(155,123,255,.08));
   border: 1px solid var(--border); margin-bottom: 18px;
 }
-.user-chip .who { color: var(--muted); font-size: .9rem; display: flex; align-items: center; gap: 8px; }
-.user-chip strong { color: var(--gold); font-weight: 600; }
+.user-chip .who {
+  color: var(--muted); font-size: .9rem;
+  display: flex; align-items: center; gap: 8px;
+  flex: 1 1 200px; min-width: 0; flex-wrap: wrap; overflow-wrap: anywhere;
+}
+.user-chip strong { color: var(--gold); font-weight: 600; min-width: 0; overflow-wrap: anywhere; }
 #logout-btn {
   background: rgba(255,77,109,.15); color: #ff8fa3; border: 1px solid rgba(255,77,109,.35);
   padding: 8px 14px; border-radius: 10px; cursor: pointer; font-family: inherit; font-weight: 600;
   transition: .2s;
 }
 #logout-btn:hover { background: rgba(255,77,109,.3); color: #fff; }
-.chip-actions { display: flex; gap: 8px; align-items: center; flex-shrink: 0; }
+.chip-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; min-width: 0; flex-shrink: 0; }
 .chip-link {
   text-decoration: none; color: var(--gold); font-weight: 600; font-size: .86rem;
   padding: 8px 14px; border-radius: 10px; white-space: nowrap;
@@ -239,8 +244,8 @@ input::placeholder, textarea::placeholder { color: #6b6480; }
 #games-container::-webkit-scrollbar-thumb { background: rgba(240,193,75,.3); border-radius: 99px; }
 
 .game-item {
-  display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;
-  padding: 14px 16px; border-radius: 14px;
+  display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 12px;
+  padding: 14px 16px; border-radius: 14px; min-width: 0;
   background: rgba(255,255,255,.03); border: 1px solid rgba(255,255,255,.06);
   transition: border-color .2s, background .2s, transform .15s;
 }
@@ -248,12 +253,20 @@ input::placeholder, textarea::placeholder { color: #6b6480; }
   border-color: var(--border-strong); background: rgba(240,193,75,.05);
   transform: translateX(2px);
 }
-.game-info { color: var(--text); flex: 1; min-width: 140px; font-size: .95rem; }
-.game-info strong { color: var(--gold); font-family: var(--font-display); letter-spacing: .06em; }
-.game-status { padding: 5px 10px; border-radius: 999px; font-size: .75rem; font-weight: 700; letter-spacing: .04em; }
+.game-info {
+  color: var(--text); flex: 1 1 220px; min-width: 0; max-width: 100%;
+  font-size: .95rem; overflow-wrap: anywhere;
+}
+.game-info strong { color: var(--gold); font-family: var(--font-display); letter-spacing: .06em; overflow-wrap: anywhere; }
+.game-modifiers { min-width: 0; overflow-wrap: anywhere; }
+.game-status {
+  padding: 5px 10px; border-radius: 999px; font-size: .75rem; font-weight: 700;
+  letter-spacing: .04em; white-space: nowrap;
+}
 .status-waiting { background: rgba(61,220,151,.18); color: var(--green); border: 1px solid rgba(61,220,151,.35); }
 .status-playing { background: rgba(255,77,109,.18); color: #ff8fa3; border: 1px solid rgba(255,77,109,.35); }
-.game-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.game-actions { display: flex; gap: 8px; flex-wrap: wrap; min-width: 0; max-width: 100%; }
+.game-actions .join-game-btn, .game-actions .spectate-btn { flex: 1 1 auto; }
 .join-game-btn, .spectate-btn {
   padding: 9px 14px; border: none; border-radius: 10px; cursor: pointer;
   font-family: inherit; font-weight: 700; font-size: .85rem; transition: .2s;
@@ -262,6 +275,18 @@ input::placeholder, textarea::placeholder { color: #6b6480; }
 .join-game-btn:hover { filter: brightness(1.08); transform: translateY(-1px); }
 .spectate-btn { background: rgba(91,140,255,.2) !important; color: #a8c4ff !important; border: 1px solid rgba(91,140,255,.4) !important; }
 .spectate-btn:hover { background: rgba(91,140,255,.35) !important; color: #fff !important; }
+
+/* No celular, nenhum cartão deve “vazar” para fora da tela. */
+@media (max-width: 640px) {
+  .shell { padding: 24px 12px 48px; }
+  .hero h1 { font-size: clamp(2rem, 9vw, 2.6rem); }
+  .hero .subtitle { font-size: .95rem; }
+  .panel { padding: 18px 16px; }
+  .user-chip { align-items: flex-start; flex-direction: column; gap: 10px; }
+  .chip-actions { width: 100%; justify-content: flex-start; }
+  .game-item { padding: 12px; gap: 10px; }
+  .game-info, .game-actions { flex-basis: 100%; width: 100%; }
+}
 
 .loading {
   display: none; position: fixed; inset: 0; z-index: 2000;

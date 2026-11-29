@@ -1033,17 +1033,29 @@ body::before {
 @media (max-width: 900px) {
   .waiting-room-columns { grid-template-columns: 1fr; }
   .game-container { padding-left: 10px; padding-right: 10px; --header-h: 76px; }
-  .game-header { align-items: center; }
-  .game-title { flex-basis: 100%; }
-  .game-info { justify-content: flex-start; flex-basis: auto; flex: 1 1 auto; }
+  /* O HUD quebra em linhas no celular: nunca empurra botões para fora da tela. */
+  .game-header {
+    height: auto; min-height: var(--header-h); max-height: none;
+    flex-wrap: wrap; align-content: center; row-gap: 4px; align-items: center;
+  }
+  .game-title { flex: 1 1 auto; flex-basis: auto; min-width: 0; }
+  .game-info {
+    justify-content: flex-start; flex: 1 1 100%; flex-basis: 100%;
+    min-width: 0; flex-wrap: wrap; overflow: visible; order: 3;
+  }
   .header-actions { margin-left: auto; }
   .opponents-area { grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 8px; }
 }
 @media (max-width: 640px) {
   /* Reserva a faixa de baixo para o chat e evita que ele cubra os botões. */
   .game-container { padding: 8px 8px calc(76px + var(--safe-bottom)); }
-  .game-header { padding: 6px 8px; gap: 6px; }
-  .game-title { font-size: 1rem; gap: 6px; }
+  .game-header { padding: 6px 8px; gap: 4px 6px; }
+  .game-title { flex: 1 1 calc(100% - 92px); font-size: .95rem; gap: 4px; }
+  .game-title a { font-size: .64rem !important; min-height: 22px; padding: 2px 6px; }
+  .game-info { gap: 4px; }
+  .time-indicator, .turn-indicator, .session-indicator { padding: 3px 6px; font-size: .68rem; }
+  .header-actions { order: 2; }
+  #leave-game-btn { padding: 5px 8px !important; font-size: .74rem !important; }
   .waiting-room { padding: 22px 14px; margin: 16px auto; }
   .lobby-modifiers { grid-template-columns: 1fr; }
   #player-names { max-height: min(34vh, 260px); }
@@ -6785,11 +6797,13 @@ body::before {
             const DEFAULT_TIPS = [
                 { id: 'welcome', title: 'Bem-vindo ao treino', body: 'Você joga contra o Mentor (fácil). Compre, jogue criaturas no ataque e passe o turno. As dicas acompanham a partida.' },
                 { id: 'draw', title: 'Compre cartas', body: 'Clique no monte (📚) para comprar 1 carta por turno. Mais opções = mais jogo.' },
-                { id: 'play_attack', title: 'Bases de ataque', body: 'Criaturas no ATAQUE somam poder quando você ataca. Coloque tropas fortes ali.' },
+                { id: 'play_attack', title: 'Bases de ataque', body: 'Arraste criaturas da mão para o ATAQUE (ou clique e escolha o destino). Elas somam poder quando você ataca.' },
+                { id: 'swap_drag', title: 'Trocar por arraste', body: 'Arraste uma carta que já está em campo para outra base sua. Não há botão de modo troca; é 1 troca por turno (botas do jogador deixam grátis).' },
+                { id: 'dice', title: 'Dados no combate', body: 'Bases completas rolam dados: ataque 1 = 50%, 2 = 75%, 3-5 = 100%, 6 = 150%; defesa 1 = 0%, 2-3 = 25%, 4-5 = 50%, 6 = 100% do dano total.' },
                 { id: 'defense_traps', title: 'Defesa e armadilhas', body: 'Na defesa cabem criaturas e armadilhas. Armadilhas ficam disfarçadas para o inimigo.' },
                 { id: 'equip', title: 'Dois jeitos de equipar', body: 'Equipar na criatura não gasta o play. Slot do jogador (arma/botas/etc.) gasta o play e ativa efeitos de personagem.' },
                 { id: 'day_night', title: 'Dia e noite', body: 'Zumbis/vampiros morrem de dia sem proteção. No tutorial o ciclo é rápido (a cada 6 turnos).' },
-                { id: 'attack', title: 'Ataque', body: 'Na 1ª rodada os ataques ficam bloqueados. Depois, ataque com board de ataque montado — cuidado com “tropas” misteriosas na defesa inimiga.' },
+                { id: 'attack', title: 'Ataque', body: 'Na 1ª rodada os ataques ficam bloqueados. Depois, ataque com o board montado: o modal de dados aparece antes do dano. Cuidado com “tropas” misteriosas na defesa inimiga.' },
                 { id: 'end', title: 'Passe o turno', body: 'Quando terminar, passe o turno. O Mentor joga devagar e de forma simples para você treinar.' },
             ];
 
@@ -6871,6 +6885,9 @@ body::before {
                 if (!me) return;
                 const hand = me.hand || [];
                 const atk = (me.attack_bases || []).filter(Boolean).length;
+                const defBases = me.defense_bases || [];
+                const defenseFull = defBases.length > 0 && defBases.every(Boolean);
+                const fieldCards = atk + defBases.filter(Boolean).length;
                 const hasNight = hand.some(c => c && (c.dies_daylight || (c.id || '').includes('vampiro') || c.id === 'zumbi'));
                 const hasMage = [...(me.attack_bases || []), ...(me.defense_bases || [])].some(
                     c => c && ['mago', 'rei_mago', 'mago_negro'].includes(c.id)
@@ -6888,6 +6905,12 @@ body::before {
                     if (i >= 0) idx = i;
                 } else if (atk === 0 && hand.some(c => c && c.type === 'creature')) {
                     const i = tips.findIndex(t => t.id === 'play_attack');
+                    if (i >= 0) idx = i;
+                } else if (atk > 0 && defenseFull) {
+                    const i = tips.findIndex(t => t.id === 'dice');
+                    if (i >= 0) idx = i;
+                } else if (fieldCards >= 2) {
+                    const i = tips.findIndex(t => t.id === 'swap_drag');
                     if (i >= 0) idx = i;
                 }
                 render();

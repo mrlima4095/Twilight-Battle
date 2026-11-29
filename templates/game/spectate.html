@@ -371,15 +371,25 @@ body { padding: 0; }
 
 @media (max-width: 900px) {
   .game-container { --header-h: 76px; }
-  .game-header { align-items: center; }
-  .game-title { flex-basis: 100%; }
-  .game-info { flex-basis: auto; flex: 1 1 auto; }
-  .exit-btn { margin-left: auto; flex-shrink: 0; }
+  /* Mesmo padrão do jogo: HUD quebra em linhas e nada ultrapassa a borda. */
+  .game-header {
+    height: auto; min-height: var(--header-h); max-height: none;
+    flex-wrap: wrap; align-content: center; row-gap: 4px; align-items: center;
+  }
+  .game-title { flex: 1 1 auto; flex-basis: auto; min-width: 0; }
+  .game-info {
+    flex-basis: 100%; flex: 1 1 100%; min-width: 0;
+    flex-wrap: wrap; overflow: visible; order: 3;
+  }
+  .exit-btn { margin-left: auto; flex-shrink: 0; order: 2; }
 }
 @media (max-width: 640px) {
   /* Reserva espaço para o chat e compacta os cards sem cortar informações. */
   .game-container { padding: 8px 8px calc(76px + env(safe-area-inset-bottom, 0px)); }
-  .game-header { gap: 6px; }
+  .game-header { padding: 6px 8px; gap: 4px 6px; }
+  .game-title { flex: 1 1 calc(100% - 88px); }
+  .game-info { gap: 4px; }
+  .time-indicator, .turn-indicator { padding: 3px 6px; font-size: .68rem; }
   .spectators-list { padding: 10px 12px; margin-bottom: 10px; }
   .opponents-area { grid-template-columns: 1fr; gap: 10px; }
   .opponent-card { padding: 12px 14px; }

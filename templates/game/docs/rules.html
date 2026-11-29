@@ -117,7 +117,7 @@ td { color:#d8d0eb; }
       <tr><td>🎴 Jogar carta (play)</td><td>1× (2× com Talismã da Sabedoria)</td><td>Criatura, armadilha, equip no jogador…</td></tr>
       <tr><td>⚔️ Atacar</td><td>1×</td><td>Bloqueado na 1ª rodada até todos agirem</td></tr>
       <tr><td>🔰 Equipar em criatura</td><td>sem limite de “play”</td><td>Tira item da mão e coloca na criatura</td></tr>
-      <tr><td>🔄 Trocar posições</td><td>1× (grátis com Botas do Andarilho no jogador)</td><td>Ataque ↔ defesa</td></tr>
+      <tr><td>🔄 Trocar posições</td><td>1× (grátis com Botas do Andarilho no jogador)</td><td>Arraste a carta em campo para outra base sua: ataque ↔ defesa ou entre posições do mesmo tipo</td></tr>
       <tr><td>✨ Feitiço</td><td>1×</td><td>Precisa mago em campo</td></tr>
       <tr><td>🔮 Profetizar / Oráculo / Ritual</td><td>1× cada</td><td>Condições específicas</td></tr>
       <tr><td>➡️ Passar turno</td><td>—</td><td>Sempre disponível</td></tr>
@@ -137,6 +137,22 @@ td { color:#d8d0eb; }
     <h3>🛡️ Bases de defesa</h3>
     <p>Criaturas <strong>e armadilhas</strong>. O dano ao jogador costuma passar primeiro pelas defesas (maior vida primeiro). Armadilhas ficam <strong>disfarçadas</strong> de criatura comum para os oponentes.</p>
     <div class="warn"><strong>Poço Sem Fundo:</strong> se o oponente atacar e a armadilha ativar, <em>todas</em> as criaturas nas bases de ataque dele podem ser destruídas. Por isso: desconfie de defesa cheia de “tropas” desconhecidas.</div>
+  </div>
+
+  <div class="section" id="dados">
+    <h2>🎲 Dados de combate</h2>
+    <p>Os dados entram quando o board está completo. <strong>Ataque:</strong> todas as bases de ataque precisam ter criatura. <strong>Defesa:</strong> todas as bases de defesa precisam estar ocupadas e não pode haver armadilha ativa.</p>
+    <table>
+      <tr><th>Face</th><th>Ataque (multiplica cada criatura)</th><th>Defesa (limite que cada carta absorve do total)</th></tr>
+      <tr><td>1</td><td>50%</td><td>0%</td></tr>
+      <tr><td>2</td><td>75%</td><td>25%</td></tr>
+      <tr><td>3</td><td>100%</td><td>25%</td></tr>
+      <tr><td>4</td><td>100%</td><td>50%</td></tr>
+      <tr><td>5</td><td>100%</td><td>50%</td></tr>
+      <tr><td>6</td><td>150%</td><td>100%</td></tr>
+    </table>
+    <p>O dano que passa de uma defesa segue para a próxima carta e, depois, para o jogador. Base vazia = sem dado para aquele lado; armadilha ativa substitui a rolagem de defesa pelo efeito da armadilha. O modal de dados mostra todas as faces e o total antes de aplicar o dano.</p>
+    <div class="info"><strong>Exemplo:</strong> 3 criaturas com 100 de ataque e faces 3/6/1 somam 100 + 150 + 50 = 300. Se a defesa tirar 4 numa carta, ela absorve no máximo 150 do total.</div>
   </div>
 
   <div class="section" id="equip">

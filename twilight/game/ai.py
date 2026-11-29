@@ -72,7 +72,17 @@ TUTORIAL_TIPS = [
     {
         "id": "play_attack",
         "title": "Bases de ataque",
-        "body": "Coloque criaturas nas bases de ATAQUE (⚔️). Só criaturas em ataque somam poder quando você ataca um oponente.",
+        "body": "Arraste as criaturas da mão para as bases de ATAQUE (⚔️) — ou clique na carta e escolha o destino. Só criaturas em ataque somam poder quando você ataca.",
+    },
+    {
+        "id": "swap_drag",
+        "title": "Trocar por arraste",
+        "body": "Arraste uma carta que já está em campo para outra base sua: ataque ↔ defesa ou entre posições do mesmo tipo. Não tem botão de modo troca; a troca é 1× por turno (botas do jogador deixam grátis).",
+    },
+    {
+        "id": "dice",
+        "title": "Dados no combate",
+        "body": "Com todas as bases preenchidas, cada ataque rola um dado: 1 = 50%, 2 = 75%, 3-5 = 100%, 6 = 150% do poder da carta. A defesa rola se estiver completa: 1 = 0%, 2-3 = 25%, 4-5 = 50%, 6 = 100% do dano total.",
     },
     {
         "id": "defense_traps",
@@ -97,7 +107,7 @@ TUTORIAL_TIPS = [
     {
         "id": "attack",
         "title": "Quando atacar",
-        "body": "Na 1ª rodada os ataques ficam bloqueados até todos agirem. Depois, ataque quando tiver criaturas no ataque. Cuidado com defesas cheias — pode ser armadilha!",
+        "body": "Na 1ª rodada os ataques ficam bloqueados até todos agirem. Depois, ataque quando tiver criaturas no ataque. Se os dois lados estiverem completos, o modal de dados aparece antes do dano. Cuidado com defesas cheias — pode ser armadilha!",
     },
     {
         "id": "end",

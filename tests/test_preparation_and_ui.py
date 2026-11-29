@@ -323,6 +323,58 @@ def test_game_header_tem_altura_fixa_mesmo_com_muitos_oponentes():
         assert 'min-height: 22px; flex-shrink: 0;' in html
 
 
+def test_mobile_header_quebra_sem_empurrar_controles_para_fora():
+    for name in ('game', 'spectate'):
+        html = (ROOT / 'templates' / 'game' / f'{name}.html').read_text()
+        assert 'height: auto; min-height: var(--header-h); max-height: none;' in html
+        assert 'flex-wrap: wrap; align-content: center; row-gap: 4px; align-items: center;' in html
+        assert 'order: 3;' in html
+
+    game = (ROOT / 'templates' / 'game' / 'game.html').read_text()
+    assert '.game-title { flex: 1 1 calc(100% - 92px); font-size: .95rem; gap: 4px; }' in game
+    assert '.header-actions { order: 2; }' in game
+
+    spectate = (ROOT / 'templates' / 'game' / 'spectate.html').read_text()
+    assert '.game-title { flex: 1 1 calc(100% - 88px); }' in spectate
+    assert '.exit-btn { margin-left: auto; flex-shrink: 0; order: 2; }' in spectate
+
+
+def test_index_mobile_nao_vaza_para_as_laterais():
+    html = (ROOT / 'templates' / 'index.html').read_text()
+
+    assert 'flex-wrap: wrap; min-width: 0;' in html
+    assert 'flex: 1 1 200px; min-width: 0; flex-wrap: wrap; overflow-wrap: anywhere;' in html
+    assert '.game-modifiers { min-width: 0; overflow-wrap: anywhere; }' in html
+    assert 'white-space: nowrap;' in html
+
+    assert '.user-chip { align-items: flex-start; flex-direction: column; gap: 10px; }' in html
+    assert '.game-info, .game-actions { flex-basis: 100%; width: 100%; }' in html
+
+
+def test_descricoes_das_mecanicas_estao_atualizadas():
+    help_html = (ROOT / 'templates' / 'game' / 'docs' / 'help.html').read_text()
+    rules_html = (ROOT / 'templates' / 'game' / 'docs' / 'rules.html').read_text()
+    tutorial_html = (ROOT / 'templates' / 'game' / 'docs' / 'tutorial.html').read_text()
+    game_html = (ROOT / 'templates' / 'game' / 'game.html').read_text()
+    ai_py = (ROOT / 'twilight' / 'game' / 'ai.py').read_text()
+
+    for html in (help_html, rules_html):
+        assert '🎲 Dados de combate' in html
+        assert '<td>1</td><td>50%</td><td>0%</td>' in html
+        assert '<td>6</td><td>150%</td><td>100%</td>' in html
+        assert 'arraste' in html.lower()
+
+    assert 'arraste uma carta que já está em campo' in help_html
+    assert 'Arraste a carta em campo para outra base sua' in rules_html
+    assert 'sem IA generativa' in tutorial_html
+    assert 'Arraste cartas da mão para o campo' in tutorial_html
+
+    assert '"id": "swap_drag"' in ai_py
+    assert '"id": "dice"' in ai_py
+    assert "id: 'swap_drag'" in game_html
+    assert "id: 'dice'" in game_html
+
+
 def test_area_dos_oponentes_e_mais_cheia():
     for name in ('game', 'spectate'):
         html = (ROOT / 'templates' / 'game' / f'{name}.html').read_text()

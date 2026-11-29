@@ -49,6 +49,9 @@ body {
   display:inline-block; padding:2px 8px; border-radius:6px; background:rgba(255,255,255,.08);
   border:1px solid rgba(255,255,255,.12); font-size:.85rem;
 }
+.section table { width:100%; border-collapse:collapse; margin:8px 0; font-size:.86rem; }
+.section th, .section td { padding:7px 8px; border:1px solid rgba(255,255,255,.08); text-align:left; }
+.section th { color:var(--gold); background:rgba(240,193,75,.06); }
 .tip { margin-top:10px; padding:12px; border-radius:12px; background:rgba(61,220,151,.1); border:1px solid rgba(61,220,151,.25); color:#b8f5d8; }
   </style>
 </head>
@@ -80,14 +83,30 @@ body {
     <h2>🖱️ Controles na partida</h2>
     <ul>
       <li><strong>Monte (📚)</strong> — comprar 1 carta (1× por turno).</li>
-      <li><strong>Mão</strong> — clique numa carta e escolha onde jogar (ataque, defesa ou slot de equip do jogador).</li>
+      <li><strong>Mão</strong> — arraste a carta para uma base sua ou clique nela e escolha o destino (ataque, defesa ou slot de equip do jogador). Funciona com mouse e dedo.</li>
       <li><strong>Bases</strong> — veja criaturas e armadilhas (armadilhas inimigas vêm disfarçadas).</li>
-      <li><strong>Atacar</strong> — escolha o oponente quando for seu turno e os ataques estiverem liberados.</li>
+      <li><strong>Atacar</strong> — escolha o oponente quando for seu turno e os ataques estiverem liberados. O modal de dados aparece antes do dano.</li>
       <li><strong>Equipar em criatura</strong> — selecione item na mão + criatura no seu campo (não gasta o “jogar carta”).</li>
-      <li><strong>Trocar posições</strong> — mexe cartas entre ataque e defesa (1×; grátis com Botas do Andarilho no <em>jogador</em>).</li>
+      <li><strong>Trocar posições</strong> — arraste uma carta que já está em campo para outra base sua (ataque ↔ defesa ou entre posições do mesmo tipo). 1× por turno; grátis com Botas do Andarilho no <em>jogador</em>.</li>
       <li><strong>Passar turno</strong> — termina suas ações.</li>
       <li><strong>Chat</strong> — mensagens da sala e logs do sistema.</li>
     </ul>
+  </div>
+
+  <div class="section" id="dados">
+    <h2>🎲 Dados de combate</h2>
+    <p>Com <strong>todas as bases de ataque ocupadas por criaturas</strong>, cada criatura sua rola 1 dado de 6 faces. Se o alvo estiver com <strong>todas as defesas ocupadas</strong> e não houver armadilha ativa, cada defesa dele também rola 1 dado.</p>
+    <table>
+      <tr><th>Face</th><th>🔴 Ataque — poder da carta</th><th>🔵 Defesa — fatia do dano total</th></tr>
+      <tr><td>1</td><td>50%</td><td>0%</td></tr>
+      <tr><td>2</td><td>75%</td><td>25%</td></tr>
+      <tr><td>3</td><td>100%</td><td>25%</td></tr>
+      <tr><td>4</td><td>100%</td><td>50%</td></tr>
+      <tr><td>5</td><td>100%</td><td>50%</td></tr>
+      <tr><td>6</td><td>150%</td><td>100%</td></tr>
+    </table>
+    <p>Cada defesa só absorve até a fatia sorteada; o que sobra segue para a próxima carta e depois para o jogador. Se faltar alguma base, não há dados: o dano segue a sucessão normal. Armadilha ativa substitui os dados de defesa pelo efeito dela; Silêncio bloqueia os dois.</p>
+    <div class="tip">Exemplo: criatura de 100 ataca com face 6 → 150 de dano. Se uma defesa tirar 4, ela pode absorver até 50% desse total.</div>
   </div>
 
   <div class="section">
