@@ -528,6 +528,11 @@ body { padding: 0; }
                     badge.style.cssText = 'margin-left:8px;font-size:.7rem;color:var(--cyan)';
                     badge.textContent = BOT_DIFFICULTY_LABELS[player.bot_difficulty] || 'Bot';
                     li.appendChild(badge);
+                } else if (window.TwilightAvatars) {
+                    li.insertBefore(
+                        TwilightAvatars.create(player.username || player.name, 26),
+                        li.firstChild
+                    );
                 }
                 list.appendChild(li);
             });
@@ -644,6 +649,12 @@ body { padding: 0; }
                 const span = document.createElement('span');
                 span.className = 'spectator-item';
                 span.innerHTML = `👁️ ${escapeHtml(spectator.name)}`;
+                if (window.TwilightAvatars) {
+                    span.insertBefore(
+                        TwilightAvatars.create(spectator.username || spectator.name, 20),
+                        span.firstChild
+                    );
+                }
                 container.appendChild(span);
             });
         }
@@ -660,6 +671,8 @@ body { padding: 0; }
                     badge.style.cssText = 'margin-left:8px;font-size:.7rem;color:var(--cyan)';
                     badge.textContent = BOT_DIFFICULTY_LABELS[playerData.bot_difficulty] || 'Bot';
                     li.appendChild(badge);
+                } else if (window.TwilightAvatars) {
+                    li.insertBefore(TwilightAvatars.create(playerId, 26), li.firstChild);
                 }
                 list.appendChild(li);
             }
@@ -702,6 +715,10 @@ body { padding: 0; }
                     <div class="bases-row" id="opp-defense-${playerId}"></div>
                 </div>
             `;
+            if (!playerData.is_bot && window.TwilightAvatars) {
+                const header = div.querySelector('.opponent-header');
+                if (header) header.insertBefore(TwilightAvatars.create(playerId, 30), header.firstChild);
+            }
             
             setTimeout(() => {
                 const attackRow = document.getElementById(`opp-attack-${playerId}`);
@@ -1251,9 +1268,13 @@ body { padding: 0; }
             } else {
                 const own = username === currentUsername;
                 div.innerHTML = `
+                    <span class="chat-avatar"></span>
                     <span class="username" style="${own ? 'color:#4CAF50;' : ''}">${escapeHtml(username)}</span>
                     <span class="message">${escapeHtml(message)}</span>
                 `;
+                if (window.TwilightAvatars) {
+                    TwilightAvatars.apply(div.querySelector('.chat-avatar'), username, 20);
+                }
             }
             if (timestamp) {
                 const time = document.createElement('span');

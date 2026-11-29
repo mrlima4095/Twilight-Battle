@@ -138,7 +138,7 @@ body::before {
   background: linear-gradient(135deg, rgba(240,193,75,.1), rgba(155,123,255,.08));
   border: 1px solid var(--border); margin-bottom: 18px;
 }
-.user-chip .who { color: var(--muted); font-size: .9rem; }
+.user-chip .who { color: var(--muted); font-size: .9rem; display: flex; align-items: center; gap: 8px; }
 .user-chip strong { color: var(--gold); font-weight: 600; }
 #logout-btn {
   background: rgba(255,77,109,.15); color: #ff8fa3; border: 1px solid rgba(255,77,109,.35);
@@ -436,7 +436,10 @@ input::placeholder, textarea::placeholder { color: #6b6480; }
       <h2><span class="dot"></span> Entrar na batalha</h2>
 
       <div class="user-chip">
-        <div class="who">👤 Logado como <strong id="logged-username">Carregando...</strong></div>
+        <div class="who">
+          <span class="user-avatar" id="loggedAvatar">?</span>
+          Logado como <strong id="logged-username">Carregando...</strong>
+        </div>
         <div class="chip-actions">
           <a class="chip-link" href="/settings">⚙️ Config</a>
           <button type="button" id="logout-btn">Sair</button>
@@ -1082,6 +1085,10 @@ input::placeholder, textarea::placeholder { color: #6b6480; }
                     
                     currentUsername = data.username;
                     loggedUsername.textContent = currentUsername;
+                    if (window.TwilightAvatars) {
+                        TwilightAvatars.set(currentUsername, data.avatar_url || '');
+                        TwilightAvatars.apply(document.getElementById('loggedAvatar'), currentUsername);
+                    }
                     
                     // Em partida ativa: NÃO redireciona (permite abrir o lobby em outra aba).
                     // Mostra atalho para voltar à sala.

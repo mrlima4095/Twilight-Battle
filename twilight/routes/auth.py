@@ -4,8 +4,9 @@ import threading
 import time
 from collections import defaultdict, deque
 
-from flask import Blueprint, jsonify, redirect, request
+from flask import Blueprint, jsonify, make_response, redirect, request
 
+from twilight.auth import avatars as avatar_utils
 from twilight.auth import email_verification
 from twilight.auth.service import (
     account_exists,
@@ -301,6 +302,7 @@ def check_auth():
             'game_finished': bool(getattr(game, 'finished', False)),
             'auth_mode': AUTH_MODE,
             'auth_provider': account.get('auth_provider', 'internal'),
+            'avatar_url': avatar_utils.public_url(username, account),
         })
     else:
         # Se o jogo não existe mais, limpar da conta
@@ -314,6 +316,7 @@ def check_auth():
             'game_exists': False,
             'auth_mode': AUTH_MODE,
             'auth_provider': account.get('auth_provider', 'internal'),
+            'avatar_url': avatar_utils.public_url(username, account),
         })
 
 
@@ -349,6 +352,7 @@ def api_auth_status():
             'level': admin_level,
             'admin_level': admin_level,
             'auth_provider': user_data.get('auth_provider', 'internal'),
+            'avatar_url': avatar_utils.public_url(username, user_data),
         },
         'auth_mode': AUTH_MODE,
     })
@@ -400,9 +404,109 @@ def get_account():
             'auth_provider': account.get('auth_provider', 'internal'),
             'email': account.get('email'),
             'email_verified': bool(account.get('email_verified')),
+            'avatar': avatar_utils.avatar_info(username, account),
             'preferences': preferences,
         },
         'auth_mode': AUTH_MODE,
+    })
+
+
+@bp.route('/api/avatars')
+def avatars_index():
+    """Mapa username -> URL de foto para lobby/chat (sem expor metadados)."""
+    username, err = _require_auth_json()
+    if err:
+        return err
+
+    raw = request.args.get('usernames', '')
+    names = [name.strip() for name in raw.split(',') if name.strip()][:100] if raw else None
+    return jsonify({'success': True, 'avatars': avatar_utils.collect(names)})
+
+
+@bp.route('/api/avatar/<username>')
+def avatar_image(username):
+    """Serve o upload local; contas da Lucy apontam direto para o provider."""
+    _, err = _require_auth_json()
+    if err:
+        return err
+
+    account = get_account_record(username) or {}
+    if account.get('auth_provider') == 'lucy' or account.get('avatar_source') == 'lucy':
+        external = avatar_utils.normalize_url(account.get('avatar_url'))
+        if external:
+            return redirect(external, code=302)
+
+    parsed = avatar_utils.parse_data_url(account.get('avatar_data'))
+    if not parsed:
+        return jsonify({'success': False, 'message': 'Sem foto de perfil'}), 404
+    mime, raw = parsed
+    response = make_response(raw)
+    response.headers['Content-Type'] = mime
+    response.headers['Cache-Control'] = 'public, max-age=300'
+    return response
+
+
+@bp.route('/api/account/avatar', methods=['POST', 'DELETE'])
+def save_own_avatar():
+    """Conta interna: define/remove a foto. Conta da Lucy gerencia a dela."""
+    username, err = _require_auth_json()
+    if err:
+        return err
+
+    account = get_account_record(username) or {}
+    if account.get('auth_provider') == 'lucy':
+        return jsonify({
+            'success': False,
+            'message': 'Sua foto é gerenciada pela Lucy e sincronizada automaticamente.',
+        }), 400
+
+    if request.method == 'DELETE':
+        update_account(username, {
+            'avatar_url': None,
+            'avatar_data': None,
+            'avatar_source': None,
+            'avatar_updated_at': None,
+        })
+        return jsonify({
+            'success': True,
+            'avatar': avatar_utils.avatar_info(username, get_account_record(username)),
+        })
+
+    data = request.json or {}
+    if 'data_url' in data:
+        if 'url' in data:
+            return jsonify({
+                'success': False,
+                'message': 'Escolha uma imagem ou uma URL, não as duas.',
+            }), 400
+        clean = avatar_utils.clean_data_url(data.get('data_url'))
+        if not clean:
+            return jsonify({
+                'success': False,
+                'message': 'Imagem inválida (use PNG/JPG/WebP/GIF de até 1 MB).',
+            }), 400
+        fields = {
+            'avatar_url': None,
+            'avatar_data': clean,
+        }
+    else:
+        url = avatar_utils.normalize_url(data.get('url'))
+        if not url:
+            return jsonify({
+                'success': False,
+                'message': 'Informe uma URL http(s) válida ou envie uma imagem.',
+            }), 400
+        fields = {
+            'avatar_url': url,
+            'avatar_data': None,
+        }
+
+    fields['avatar_source'] = 'url' if fields['avatar_url'] else 'upload'
+    fields['avatar_updated_at'] = now_sp_iso()
+    update_account(username, fields)
+    return jsonify({
+        'success': True,
+        'avatar': avatar_utils.avatar_info(username, get_account_record(username)),
     })
 
 

@@ -370,6 +370,32 @@ body { padding: 0; }
     </div>
   </div>
 
+  <div class="panel" id="avatarPanel" style="margin-bottom:16px">
+    <h3 class="section-title" style="margin-bottom:8px">Foto de perfil</h3>
+    <div class="avatar-editor">
+      <div class="user-avatar avatar-preview" id="avatarPreview">?</div>
+      <div class="avatar-editor-fields">
+        <p class="muted" id="avatarLucyNote" style="display:none">
+          Sua foto é sincronizada automaticamente com a Lucy. Ela é atualizada no próximo login.
+        </p>
+        <div id="avatarInternalControls">
+          <div class="input-group">
+            <label for="avatarFile">Escolher imagem (PNG/JPG/WebP/GIF, até 1 MB)</label>
+            <input type="file" id="avatarFile" accept="image/png,image/jpeg,image/webp,image/gif">
+          </div>
+          <div class="input-group" style="margin-top:8px">
+            <label for="avatarUrl">Ou usar URL da imagem</label>
+            <input type="url" id="avatarUrl" placeholder="https://exemplo.com/minha-foto.png">
+          </div>
+          <div class="avatar-actions">
+            <button class="action-btn" id="saveAvatarBtn" type="button">💾 Salvar foto</button>
+            <button class="action-btn secondary" id="removeAvatarBtn" type="button">🗑️ Remover foto</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <div class="panel" id="changePasswordPanel" style="margin-bottom:16px">
     <h3 class="section-title" style="margin-bottom:8px">Alterar senha</h3>
     <div class="form-grid">
@@ -446,11 +472,28 @@ body { padding: 0; }
         const swalBase = { background: '#16122a', color: '#f4f0ff', confirmButtonColor: '#f0c14b' };
         const toast = (icon, title) => Swal.fire(Object.assign({ icon, title, timer: 1800, showConfirmButton: false }, swalBase));
 
+        let accountUsername = null;
+        let pendingAvatarDataUrl = null;
+
+        function showPreview(url, username) {
+            if (window.TwilightAvatars) {
+                TwilightAvatars.preview($('avatarPreview'), url, username);
+                return;
+            }
+            const el = $('avatarPreview');
+            if (!el) return;
+            el.textContent = (username || '?').charAt(0).toUpperCase();
+        }
+
         function setUserBadge(username) {
             const nameEl = $('userName');
             const avatarEl = $('userAvatar');
             if (nameEl) nameEl.textContent = username || '-';
-            if (avatarEl) avatarEl.textContent = (username || '?').charAt(0).toUpperCase();
+            if (window.TwilightAvatars && avatarEl) {
+                TwilightAvatars.apply(avatarEl, username);
+            } else if (avatarEl) {
+                avatarEl.textContent = (username || '?').charAt(0).toUpperCase();
+            }
         }
 
         function formatDate(iso) {
@@ -467,7 +510,13 @@ body { padding: 0; }
                 .then((data) => {
                     if (!data.success) return;
                     const acc = data.account || {};
+                    accountUsername = acc.username;
+                    const avatar = acc.avatar || {};
+                    if (window.TwilightAvatars) {
+                        TwilightAvatars.set(acc.username, avatar.url || '');
+                    }
                     setUserBadge(acc.username);
+                    showPreview(avatar.url, acc.username);
                     $('accountUsername').textContent = acc.username || '-';
                     $('accountCreated').textContent = formatDate(acc.created_at);
                     $('accountAdminLevel').textContent = acc.admin_level || 0;
@@ -482,6 +531,15 @@ body { padding: 0; }
                     const lucyNote = $('lucyAccountNote');
                     if (lucyNote) lucyNote.style.display = isLucy ? 'block' : 'none';
 
+                    // A foto da Lucy vem do OIDC; a conta interna pode trocar.
+                    const avatarNote = $('avatarLucyNote');
+                    if (avatarNote) avatarNote.style.display = isLucy ? 'block' : 'none';
+                    const avatarControls = $('avatarInternalControls');
+                    if (avatarControls) avatarControls.style.display = isLucy ? 'none' : '';
+                    if (!isLucy && avatar.source === 'url') {
+                        $('avatarUrl').value = avatar.url || '';
+                    }
+
                     const prefs = acc.preferences || {};
                     $('prefMaxPlayers').value = prefs.max_players || 6;
                     $('prefPrivate').checked = !!prefs.private;
@@ -490,6 +548,73 @@ body { padding: 0; }
                 })
                 .catch(() => {});
         }
+
+        // ---- Foto de perfil ----
+        $('avatarFile').addEventListener('change', function () {
+            const file = this.files && this.files[0];
+            if (!file) return;
+            if (file.size > 1024 * 1024) {
+                this.value = '';
+                return Swal.fire(Object.assign({ icon: 'warning', title: 'Imagem muito grande (máx. 1 MB)' }, swalBase));
+            }
+            const reader = new FileReader();
+            reader.onload = function () {
+                pendingAvatarDataUrl = String(reader.result || '');
+                $('avatarUrl').value = '';
+                showPreview(pendingAvatarDataUrl, accountUsername);
+            };
+            reader.readAsDataURL(file);
+        });
+
+        $('saveAvatarBtn').addEventListener('click', function () {
+            const payload = {};
+            if (pendingAvatarDataUrl) {
+                payload.data_url = pendingAvatarDataUrl;
+            } else {
+                const url = $('avatarUrl').value.trim();
+                if (!url) {
+                    return Swal.fire(Object.assign({ icon: 'warning', title: 'Escolha uma imagem ou informe uma URL' }, swalBase));
+                }
+                payload.url = url;
+            }
+
+            fetch('/api/account/avatar', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload),
+            })
+                .then((r) => r.json().then((d) => ({ ok: r.ok, d })))
+                .then(({ ok, d }) => {
+                    if (!ok || !d.success) {
+                        return Swal.fire(Object.assign({ icon: 'error', title: d.message || 'Foto inválida' }, swalBase));
+                    }
+                    pendingAvatarDataUrl = null;
+                    const url = (d.avatar || {}).url || '';
+                    if (window.TwilightAvatars) TwilightAvatars.set(accountUsername, url);
+                    setUserBadge(accountUsername);
+                    showPreview(url, accountUsername);
+                    return toast('success', 'Foto de perfil salva!');
+                })
+                .catch(() => Swal.fire(Object.assign({ icon: 'error', title: 'Erro ao salvar a foto' }, swalBase)));
+        });
+
+        $('removeAvatarBtn').addEventListener('click', function () {
+            fetch('/api/account/avatar', { method: 'DELETE' })
+                .then((r) => r.json().then((d) => ({ ok: r.ok, d })))
+                .then(({ ok, d }) => {
+                    if (!ok || !d.success) {
+                        return Swal.fire(Object.assign({ icon: 'error', title: d.message || 'Não foi possível remover' }, swalBase));
+                    }
+                    pendingAvatarDataUrl = null;
+                    $('avatarFile').value = '';
+                    $('avatarUrl').value = '';
+                    if (window.TwilightAvatars) TwilightAvatars.set(accountUsername, '');
+                    setUserBadge(accountUsername);
+                    showPreview('', accountUsername);
+                    return toast('success', 'Foto removida!');
+                })
+                .catch(() => Swal.fire(Object.assign({ icon: 'error', title: 'Erro ao remover a foto' }, swalBase)));
+        });
 
         // ---- Trocar senha ----
         $('changePwdBtn').addEventListener('click', function () {

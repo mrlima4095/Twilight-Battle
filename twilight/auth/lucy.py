@@ -20,6 +20,7 @@ import jwt
 from jwt.algorithms import RSAAlgorithm
 
 from twilight import config
+from twilight.auth import avatars
 from twilight.auth.service import hash_password, update_account, upsert_account
 from twilight.config import now_sp_iso
 from twilight.offload import run_offloop
@@ -184,7 +185,8 @@ def verify_id_token(id_token: str) -> dict:
 def fetch_claims(tokens: dict) -> dict:
     """Claims do id_token, completados com /sso/userinfo quando preciso."""
     claims = verify_id_token(tokens['id_token'])
-    if not claims.get('email') or not claims.get('name'):
+    # O picture nem sempre vem no id_token; busca no userinfo quando faltar.
+    if not claims.get('email') or not claims.get('name') or not claims.get('picture'):
         doc = discovery()
         endpoint = doc.get('userinfo_endpoint')
         if endpoint and tokens.get('access_token'):
@@ -230,6 +232,7 @@ def provision(claims: dict) -> str:
     username = linked[0] if linked else None
     display_name = str(claims.get('name') or claims.get('preferred_username') or sub)[:120]
     email = str(claims.get('email') or '')[:200]
+    picture = avatars.normalize_url(claims.get('picture'))
     # Lucy já confirma o email do usuário: a conta entra pronta, sem precisar
     # passar pela verificação local exigida no cadastro por senha.
     link_fields = {
@@ -243,6 +246,23 @@ def provision(claims: dict) -> str:
         'email_verify_expires': None,
         'realname': display_name,
     }
+
+    if picture:
+        # A foto da Lucy manda na conta vinculada: substitui upload/local.
+        link_fields.update({
+            'avatar_url': picture,
+            'avatar_data': None,
+            'avatar_source': 'lucy',
+            'avatar_updated_at': now_sp_iso(),
+        })
+    elif linked and (linked[1].get('avatar_source') == 'lucy'):
+        # A Lucy removeu a foto: não deixa a antiga como fantasma.
+        link_fields.update({
+            'avatar_url': None,
+            'avatar_data': None,
+            'avatar_source': None,
+            'avatar_updated_at': None,
+        })
 
     if username:
         update_account(username, link_fields)

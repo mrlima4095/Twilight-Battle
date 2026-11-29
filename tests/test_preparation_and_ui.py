@@ -113,7 +113,7 @@ def test_pwa_assets_are_served_and_injected_into_pages(app):
     sw = client.get('/sw.js')
     sw_text = sw.get_data(as_text=True)
     assert sw.status_code == 200
-    assert 'twilight-battle-v2' in sw_text
+    assert 'twilight-battle-v3' in sw_text
     assert sw.headers['Service-Worker-Allowed'] == '/'
     # Não trava a instalação se um assets for barrado pelo proxy anti-bot.
     assert 'cache.add(url).catch(() => null)' in sw_text
@@ -139,6 +139,8 @@ def test_pwa_assets_are_served_and_injected_into_pages(app):
         assert '/static/manifest.webmanifest' in html
         assert 'responsive.css' not in html
         assert html.count('/static/js/twilight-pwa.js') == 1
+        assert html.count('/static/js/twilight-avatars.js') == 1
+        assert html.count('/static/css/avatars.css') == 1
         assert '<meta name="mobile-web-app-capable" content="yes">' in html
         assert '<meta name="apple-mobile-web-app-capable" content="yes">' in html
         assert '<link rel="apple-touch-icon" href="/static/icons/icon-192.png">' in html

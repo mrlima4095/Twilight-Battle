@@ -166,6 +166,51 @@ def test_oidc_callback_rejects_state_mismatch(client, lucy_mode, monkeypatch):
     assert client.get('/api/check-auth').get_json()['authenticated'] is False
 
 
+def test_provision_syncs_picture_from_lucy():
+    claims = {
+        'sub': 'lucy-sub-avatar-1',
+        'preferred_username': 'lucyavatar',
+        'name': 'Lucy Avatar',
+        'picture': 'https://chat.opentty.fun/avatars/primeira.png',
+    }
+    username = lucy_oidc.provision(claims)
+    account = load_accounts()[username]
+    assert account['avatar_source'] == 'lucy'
+    assert account['avatar_url'] == claims['picture']
+
+    # Novo login troca a foto...
+    claims['picture'] = 'https://chat.opentty.fun/avatars/segunda.png'
+    assert lucy_oidc.provision(claims) == username
+    assert load_accounts()[username]['avatar_url'] == claims['picture']
+
+    # ...e a Lucy removendo o claim limpa a foto antiga.
+    claims.pop('picture')
+    lucy_oidc.provision(claims)
+    account = load_accounts()[username]
+    assert not account.get('avatar_url')
+    assert not account.get('avatar_source')
+
+
+def test_fetch_claims_gets_picture_from_userinfo(monkeypatch):
+    monkeypatch.setattr(
+        lucy_oidc,
+        'verify_id_token',
+        lambda token: {'sub': 'lucy-sub-avatar-2', 'name': 'Sem Foto', 'email': 'x@chat.opentty.fun'},
+    )
+    monkeypatch.setattr(
+        lucy_oidc,
+        'discovery',
+        lambda: {'userinfo_endpoint': 'https://chat.opentty.fun/sso/userinfo'},
+    )
+    monkeypatch.setattr(
+        lucy_oidc,
+        '_http_json',
+        lambda url, data=None, headers=None: {'picture': 'https://chat.opentty.fun/avatars/userinfo.png'},
+    )
+    claims = lucy_oidc.fetch_claims({'id_token': 'id', 'access_token': 'access'})
+    assert claims['picture'] == 'https://chat.opentty.fun/avatars/userinfo.png'
+
+
 def test_lucy_only_blocks_internal_api_and_form(client, lucy_mode):
     body = client.get('/login').get_data(as_text=True)
     assert 'lucy-login-btn' in body

@@ -410,7 +410,7 @@ input:focus, select:focus, textarea:focus {
         </div>
         <div class="header-right">
             <div class="user-chip">
-                <div class="user-avatar">{{ username[:1]|upper }}</div>
+                <div class="user-avatar" id="adminAvatar">{{ username[:1]|upper }}</div>
                 <span><strong>{{ username }}</strong></span>
             </div>
             {% if is_super %}
@@ -598,6 +598,12 @@ input:focus, select:focus, textarea:focus {
         let currentTargetPlayer = null;
         let pendingUser = null;
         const isSuperAdmin = document.querySelector('.shell')?.dataset.super === 'true';
+
+        const adminAvatarUrl = {{ avatar_url|tojson }};
+        if (window.TwilightAvatars && adminAvatarUrl) {
+            TwilightAvatars.set({{ username|tojson }}, adminAvatarUrl);
+            TwilightAvatars.apply(document.getElementById('adminAvatar'), {{ username|tojson }});
+        }
 
         function escapeHtml(text) {
             const div = document.createElement('div');

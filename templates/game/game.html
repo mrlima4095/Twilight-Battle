@@ -354,6 +354,7 @@ body::before {
 }
 .player-header h2 {
   font-family: var(--font-display); color: var(--gold); font-size: 1.25rem;
+  margin-right: auto;
 }
 .player-stats { display: flex; flex-wrap: wrap; gap: 8px; }
 .stat {
@@ -1209,6 +1210,7 @@ body::before {
 
   <div class="player-area" id="player-area" style="display:none">
     <div class="player-header">
+      <span class="player-avatar" id="current-avatar"></span>
       <h2 id="player-name">Seu campo</h2>
       <div class="player-stats">
         <div class="stat">❤️ Vida: <span id="player-life">—</span></div>
@@ -2793,6 +2795,12 @@ body::before {
                     li.appendChild(badge);
                 } else {
                     li.textContent = player.name || player.username;
+                    if (window.TwilightAvatars && !player.is_bot) {
+                        li.insertBefore(
+                            TwilightAvatars.create(player.username || player.name, 26),
+                            li.firstChild
+                        );
+                    }
                 }
                 list.appendChild(li);
             });
@@ -3191,6 +3199,10 @@ body::before {
                         <p>Jogador morto</p>
                     </div>
                 `;
+                if (!playerData.is_bot && window.TwilightAvatars) {
+                    const header = div.querySelector('.opponent-header');
+                    if (header) header.insertBefore(TwilightAvatars.create(playerId, 30), header.firstChild);
+                }
                 return div;
             }
             
@@ -3216,6 +3228,10 @@ body::before {
                     ⚔️ Atacar
                 </button>
             `;
+            if (!playerData.is_bot && window.TwilightAvatars) {
+                const header = div.querySelector('.opponent-header');
+                if (header) header.insertBefore(TwilightAvatars.create(playerId, 30), header.firstChild);
+            }
             
             setTimeout(() => {
                 const attackRow = document.getElementById(`opp-attack-${playerId}`);
@@ -3264,6 +3280,9 @@ body::before {
             console.log('Dados do jogador:', playerData);
             
             document.getElementById('player-name').textContent = playerData.name;
+            if (window.TwilightAvatars) {
+                TwilightAvatars.apply(document.getElementById('current-avatar'), currentUsername, 30);
+            }
             document.getElementById('player-life').textContent = playerData.life;
 
             // Usa os contadores do servidor (mesma semântica dos oponentes), com fallback para a mão
@@ -5303,10 +5322,14 @@ body::before {
             } else {
                 const isOwnMessage = (username === currentUsername);
                 messageDiv.innerHTML = `
+                    <span class="chat-avatar"></span>
                     <span class="username" style="${isOwnMessage ? 'color: #4CAF50;' : ''}">${escapeHtml(username)}</span>
                     <span class="message">${escapeHtml(message)}</span>
                     <span class="timestamp">${escapeHtml(timestamp || '')}</span>
                 `;
+                if (window.TwilightAvatars) {
+                    TwilightAvatars.apply(messageDiv.querySelector('.chat-avatar'), username, 20);
+                }
             }
             if (detail && detail.kind === 'attack' && detail.report_id) {
                 messageDiv.classList.add('attack-report');

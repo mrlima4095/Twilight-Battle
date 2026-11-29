@@ -6,6 +6,7 @@ import uuid
 
 from flask import Blueprint, jsonify, redirect, render_template, request
 
+from twilight.auth import avatars as avatar_utils
 from twilight.auth import email_verification
 from twilight.auth.admin import admin_required, is_admin, is_super_admin
 from twilight.auth.service import (
@@ -81,7 +82,13 @@ def admin_panel(username):
     """Painel administrativo web"""
     if not is_admin(username):
         return redirect('/')
-    return render_template('security/admin.html', username=username, is_super=is_super_admin(username))
+    account = get_account(username) or {}
+    return render_template(
+        'security/admin.html',
+        username=username,
+        is_super=is_super_admin(username),
+        avatar_url=avatar_utils.public_url(username, account),
+    )
 
 def _account_summary(uname, data):
     """Dados públicos de uma conta para o painel (nunca expõe senha/token)."""

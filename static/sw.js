@@ -1,7 +1,9 @@
 /* Twilight Battle — service worker (somente assets locais) */
-const CACHE = 'twilight-battle-v2';
+const CACHE = 'twilight-battle-v3';
 const SHELL = [
   '/static/manifest.webmanifest',
+  '/static/css/avatars.css',
+  '/static/js/twilight-avatars.js',
   '/static/icons/icon-192.png',
   '/static/icons/icon-512.png',
   '/static/js/story/quests.js',

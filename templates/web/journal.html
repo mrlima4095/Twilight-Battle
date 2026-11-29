@@ -425,7 +425,13 @@ body { padding: 0; }
             
             const displayName = currentUser.realname || currentUser.username;
             document.getElementById('userName').innerText = displayName;
-            document.getElementById('userAvatar').innerText = (displayName[0] || 'T').toUpperCase();
+            if (window.TwilightAvatars) {
+                TwilightAvatars.set(currentUser.username, currentUser.avatar_url || '');
+                TwilightAvatars.set(displayName, currentUser.avatar_url || '');
+                TwilightAvatars.apply(document.getElementById('userAvatar'), displayName);
+            } else {
+                document.getElementById('userAvatar').innerText = (displayName[0] || 'T').toUpperCase();
+            }
             
             if (isAdmin) {
                 document.getElementById('adminBar').style.display = 'flex';
