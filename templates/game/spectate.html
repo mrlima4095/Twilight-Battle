@@ -140,25 +140,27 @@ body { padding: 0; }
 }
 
 .opponents-area {
-  display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
-  gap: 12px; margin-bottom: 16px;
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(276px, 1fr));
+  gap: 14px; margin-bottom: 16px; align-content: start;
 }
 .opponent-card {
-  background: var(--panel-2); border: 1px solid rgba(255,255,255,.08);
-  border-radius: 16px; padding: 14px; box-shadow: 0 10px 30px rgba(0,0,0,.25);
+  background: linear-gradient(160deg, rgba(42,32,72,.96), rgba(20,15,38,.97));
+  border: 1px solid rgba(255,255,255,.13);
+  border-radius: 18px; padding: 16px 18px;
+  box-shadow: 0 14px 30px rgba(0,0,0,.38), inset 0 1px 0 rgba(255,255,255,.06);
 }
 .opponent-header {
   display: flex; justify-content: space-between; align-items: center;
   margin-bottom: 10px; gap: 8px; flex-wrap: wrap; min-height: 22px; flex-shrink: 0;
 }
 .opponent-name {
-  font-weight: 700; min-width: 0; white-space: nowrap;
+  font-weight: 700; min-width: 0; white-space: nowrap; font-size: .98rem;
   overflow: hidden; text-overflow: ellipsis;
 }
-.opponent-life { color: var(--rose); font-weight: 700; font-size: .9rem; }
-.opponent-stats { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
+.opponent-life { color: var(--rose); font-weight: 700; font-size: .92rem; }
+.opponent-stats { display: flex; gap: 7px; flex-wrap: wrap; margin-bottom: 10px; }
 .stat-badge {
-  font-size: .75rem; padding: 4px 8px; border-radius: 999px;
+  font-size: .75rem; padding: 4px 9px; border-radius: 999px;
   background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.08); color: var(--muted);
 }
 .bases-section { margin-top: 8px; }
@@ -168,8 +170,9 @@ body { padding: 0; }
 .bases-row { display: flex; flex-wrap: wrap; gap: 8px; }
 .base-slot {
   position: relative;
-  width: 68px; min-height: 76px; border-radius: 12px; padding: 6px 4px; text-align: center;
-  border: 1.5px dashed rgba(255,255,255,.12); background: rgba(0,0,0,.25);
+  width: 74px; min-height: 92px; border-radius: 12px; padding: 7px 4px; text-align: center;
+  border: 1px solid rgba(255,255,255,.12);
+  background: linear-gradient(160deg, rgba(255,255,255,.07), rgba(0,0,0,.28));
   font-size: .75rem; display: flex; flex-direction: column; align-items: center; justify-content: center;
 }
 .base-slot.has-card {
@@ -377,10 +380,10 @@ body { padding: 0; }
   .game-container { padding: 8px 8px calc(76px + env(safe-area-inset-bottom, 0px)); }
   .game-header { gap: 6px; }
   .spectators-list { padding: 10px 12px; margin-bottom: 10px; }
-  .opponents-area { grid-template-columns: 1fr; gap: 8px; }
-  .opponent-card { padding: 10px; }
-  .bases-row { gap: 5px; }
-  .base-slot { width: 60px; min-height: 72px; padding: 5px; }
+  .opponents-area { grid-template-columns: 1fr; gap: 10px; }
+  .opponent-card { padding: 12px 14px; }
+  .bases-row { gap: 6px; }
+  .base-slot { width: 64px; min-height: 82px; padding: 6px; }
   .base-slot .card-name { font-size: .68rem; }
   .base-slot .card-tooltip { left: 0; transform: none; max-width: min(260px, calc(100vw - 32px)); }
   .graveyard-info { padding: 10px; gap: 8px; }

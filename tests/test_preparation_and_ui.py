@@ -292,6 +292,15 @@ def test_game_header_tem_altura_fixa_mesmo_com_muitos_oponentes():
         assert 'min-height: 22px; flex-shrink: 0;' in html
 
 
+def test_area_dos_oponentes_e_mais_cheia():
+    for name in ('game', 'spectate'):
+        html = (ROOT / 'templates' / 'game' / f'{name}.html').read_text()
+        assert 'padding: 16px 18px;' in html
+        assert 'border-radius: 18px;' in html
+        assert 'width: 74px;' in html
+        assert 'min-height: 92px;' in html
+
+
 def test_esc_fecha_modal_e_finaliza_turno_sem_nada_aberto():
     html = (ROOT / 'templates' / 'game' / 'game.html').read_text()
     assert "if (evt.key !== 'Escape') return;" in html
