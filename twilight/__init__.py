@@ -38,6 +38,37 @@ def _install_game_persistence_hook(app):
         return response
 
 
+def _install_pwa_response_headers(app):
+    """Expõe o service worker na raiz e injeta manifest/meta nas páginas HTML."""
+    from flask import send_from_directory
+
+    @app.route('/sw.js')
+    def service_worker():
+        response = send_from_directory(app.static_folder, 'sw.js')
+        response.headers['Cache-Control'] = 'no-cache'
+        response.headers['Service-Worker-Allowed'] = '/'
+        return response
+
+    @app.after_request
+    def _inject_pwa_head(response):
+        if (
+            response.status_code == 200
+            and response.mimetype == 'text/html'
+            and b'<head>' in response.data
+            and b'rel="manifest"' not in response.data
+            and b'/static/js/twilight-pwa.js' not in response.data
+        ):
+            html = response.get_data(as_text=True)
+            head = (
+                '<link rel="manifest" href="/static/manifest.webmanifest">'
+                '<link rel="stylesheet" href="/static/css/responsive.css">'
+                '<meta name="theme-color" content="#0e0b1a">'
+                '<script src="/static/js/twilight-pwa.js"></script>'
+            )
+            response.set_data(html.replace('<head>', '<head>' + head, 1))
+        return response
+
+
 def _install_csrf_origin_guard(app):
     """
     Mitigação de CSRF sem reescrever o frontend: para métodos que mudam estado,
@@ -114,6 +145,7 @@ def create_app():
 
     _install_csrf_origin_guard(app)
     _install_game_persistence_hook(app)
+    _install_pwa_response_headers(app)
 
     socketio.init_app(app)
     register_blueprints(app)

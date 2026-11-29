@@ -107,6 +107,39 @@ def test_create_room_menu_has_no_spectator_toggle_and_better_layout():
     assert 'grid-template-columns: repeat(2, minmax(0, 1fr))' in html
 
 
+def test_pwa_assets_are_served_and_injected_into_pages(app):
+    client = app.test_client()
+
+    sw = client.get('/sw.js')
+    assert sw.status_code == 200
+    assert 'twilight-battle-v1' in sw.get_data(as_text=True)
+    assert sw.headers['Service-Worker-Allowed'] == '/'
+
+    manifest = client.get('/static/manifest.webmanifest')
+    assert manifest.status_code == 200
+    assert manifest.get_json()['display'] == 'standalone'
+
+    for path in ('/', '/rules', '/help', '/lore', '/login'):
+        html = client.get(path).get_data(as_text=True)
+        assert '/static/manifest.webmanifest' in html
+        assert '/static/css/responsive.css' in html
+        assert html.count('/static/js/twilight-pwa.js') == 1
+
+    css = client.get('/static/css/responsive.css')
+    assert css.status_code == 200
+
+
+def test_chat_is_fixed_bar_when_minimized_and_centered_when_open():
+    for name in ('game', 'spectate'):
+        html = (ROOT / 'templates' / 'game' / f'{name}.html').read_text()
+        assert '.chat-container.is-minimized {' in html
+        assert 'bottom: calc(env(safe-area-inset-bottom, 0px));' in html
+        assert 'transform: translate(-50%, -50%);' in html
+        assert 'cursor: pointer; user-select: none;' in html
+        assert 'chat_pos_' not in html
+        assert 'pointerdown' not in html
+
+
 def test_desktop_allows_scroll_and_spectator_notice_is_out_of_the_board():
     html = (ROOT / 'templates' / 'game' / 'game.html').read_text()
     assert 'html, body { height: auto; min-height: 100%; overflow-x: hidden; overflow-y: auto; }' in html

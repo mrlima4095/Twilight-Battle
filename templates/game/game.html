@@ -604,28 +604,40 @@ body::before {
   background: rgba(255,77,109,.85); color: #fff; cursor: pointer; font-weight: 700;
 }
 
-/* ── Chat (overlay arrastável) ── */
+/* ── Chat: faixa fixa embaixo quando minimizado; painel central ao abrir ── */
 .chat-container {
   position: fixed;
-  right: calc(16px + env(safe-area-inset-right, 0px));
-  bottom: calc(16px + var(--safe-bottom));
-  z-index: 700;
-  width: min(320px, calc(100vw - 24px));
-  background: rgba(14, 11, 28, .94); backdrop-filter: blur(18px);
+  left: 50%; top: 50%;
+  bottom: auto; right: auto;
+  transform: translate(-50%, -50%);
+  z-index: 1800;
+  width: min(560px, calc(100vw - 24px));
+  max-height: min(560px, calc(100dvh - 32px));
+  background: rgba(14, 11, 28, .98); backdrop-filter: blur(18px);
   border: 1px solid var(--border); border-radius: 18px;
   box-shadow: 0 20px 50px rgba(0,0,0,.5);
   display: flex; flex-direction: column; overflow: hidden;
-  max-height: min(420px, calc(100dvh - 120px));
 }
-.chat-container.is-dragging { opacity: .92; box-shadow: 0 26px 60px rgba(0,0,0,.65); }
+.chat-container::before {
+  content: ""; position: fixed; inset: 0; z-index: -1;
+  background: rgba(3,2,10,.5);
+}
+.chat-container.is-minimized {
+  top: auto;
+  bottom: calc(env(safe-area-inset-bottom, 0px));
+  width: 100%; max-height: none;
+  border-radius: 16px 16px 0 0;
+  border-bottom: none;
+  box-shadow: 0 -10px 30px rgba(0,0,0,.6);
+}
+.chat-container.is-minimized::before { display: none; }
 .chat-header {
   display: flex; justify-content: space-between; align-items: center;
   padding: 10px 14px; background: rgba(240,193,75,.08);
   border-bottom: 1px solid rgba(255,255,255,.06);
   font-weight: 700; font-size: .9rem; color: var(--gold);
-  cursor: grab; user-select: none; touch-action: none;
+  cursor: pointer; user-select: none;
 }
-.chat-header.is-dragging { cursor: grabbing; }
 .chat-count {
   display: inline-flex; align-items: center; justify-content: center;
   min-width: 20px; height: 20px; padding: 0 6px; margin-left: 6px;
@@ -640,7 +652,7 @@ body::before {
   background: rgba(255,255,255,.06); color: var(--text); font-size: 1.1rem;
 }
 .chat-messages {
-  flex: 1; overflow-y: auto; padding: 12px; max-height: 280px;
+  flex: 1; overflow-y: auto; padding: 12px; min-height: 180px;
   display: flex; flex-direction: column; gap: 8px;
 }
 .chat-messages:empty::before {
@@ -1226,8 +1238,6 @@ body::before {
         let chatSendBtn = null;
         let isChatMinimized = false;
         let unreadCount = 0;
-        let chatDragState = null;
-        let chatSuppressClick = false;
 
         let turnTimer = null;
         let turnTimeLeft = 60;
@@ -4773,10 +4783,6 @@ body::before {
             const chatMinimizeBtn = document.getElementById('chat-minimize-btn');
             
             chatHeader.addEventListener('click', function(e) {
-                if (chatSuppressClick) {
-                    chatSuppressClick = false;
-                    return;
-                }
                 if (e.target !== chatMinimizeBtn) {
                     toggleChatMinimize();
                 }
@@ -4784,7 +4790,6 @@ body::before {
             
             chatMinimizeBtn.addEventListener('click', function(e) {
                 e.stopPropagation();
-                chatSuppressClick = false;
                 toggleChatMinimize();
             });
             
@@ -4794,112 +4799,6 @@ body::before {
                 toggleChatMinimize();
             }
 
-            initChatDrag();
-        }
-
-        // Chat pode cobrir o jogo: arrastar pela barra de título (mouse, toque ou caneta)
-        function clampChatToViewport() {
-            const chat = document.getElementById('chat-container');
-            if (!chat || !chat.style.left || !chat.style.top) return;
-            const rect = chat.getBoundingClientRect();
-            const x = Math.min(Math.max(8, rect.left), Math.max(8, window.innerWidth - rect.width - 8));
-            const y = Math.min(Math.max(8, rect.top), Math.max(8, window.innerHeight - rect.height - 8));
-            chat.style.left = `${x}px`;
-            chat.style.top = `${y}px`;
-        }
-
-        function initChatDrag() {
-            const chat = document.getElementById('chat-container');
-            const header = document.getElementById('chat-header');
-            if (!chat || !header) return;
-
-            const posKey = `chat_pos_${gameId}`;
-
-            function setPosition(x, y) {
-                const rect = chat.getBoundingClientRect();
-                const maxX = Math.max(8, window.innerWidth - rect.width - 8);
-                const maxY = Math.max(8, window.innerHeight - rect.height - 8);
-                const safeX = Math.min(Math.max(8, x), maxX);
-                const safeY = Math.min(Math.max(8, y), maxY);
-                chat.style.left = `${safeX}px`;
-                chat.style.top = `${safeY}px`;
-                chat.style.right = 'auto';
-                chat.style.bottom = 'auto';
-                return { x: safeX, y: safeY };
-            }
-
-            function savePosition() {
-                if (!chat.style.left || !chat.style.top) return;
-                try {
-                    localStorage.setItem(posKey, JSON.stringify({
-                        x: parseFloat(chat.style.left),
-                        y: parseFloat(chat.style.top)
-                    }));
-                } catch (e) {}
-            }
-
-            try {
-                const saved = JSON.parse(localStorage.getItem(posKey) || 'null');
-                if (saved && Number.isFinite(saved.x) && Number.isFinite(saved.y)) {
-                    requestAnimationFrame(() => setPosition(saved.x, saved.y));
-                }
-            } catch (e) {}
-
-            header.addEventListener('pointerdown', function(e) {
-                if (e.target.closest('#chat-minimize-btn')) return;
-                if (e.pointerType === 'mouse' && e.button !== 0) return;
-
-                const rect = chat.getBoundingClientRect();
-                chatSuppressClick = false;
-                const pos = setPosition(rect.left, rect.top);
-                chatDragState = {
-                    pointerId: e.pointerId,
-                    startX: e.clientX,
-                    startY: e.clientY,
-                    left: pos.x,
-                    top: pos.y,
-                    moved: false
-                };
-                header.classList.add('is-dragging');
-                chat.classList.add('is-dragging');
-                try { header.setPointerCapture(e.pointerId); } catch (err) {}
-            });
-
-            header.addEventListener('pointermove', function(e) {
-                const state = chatDragState;
-                if (!state || e.pointerId !== state.pointerId) return;
-                const dx = e.clientX - state.startX;
-                const dy = e.clientY - state.startY;
-                if (!state.moved && Math.abs(dx) + Math.abs(dy) > 5) {
-                    state.moved = true;
-                }
-                if (state.moved) {
-                    setPosition(state.left + dx, state.top + dy);
-                }
-            });
-
-            function finishDrag(e) {
-                const state = chatDragState;
-                if (!state || (e && e.pointerId !== state.pointerId)) return;
-                chatDragState = null;
-                header.classList.remove('is-dragging');
-                chat.classList.remove('is-dragging');
-                try { header.releasePointerCapture(state.pointerId); } catch (err) {}
-                if (state.moved) {
-                    // Evita que o clique de soltar ainda acione minimizar/expandir
-                    chatSuppressClick = true;
-                    setTimeout(() => { chatSuppressClick = false; }, 300);
-                    savePosition();
-                }
-            }
-            header.addEventListener('pointerup', finishDrag);
-            header.addEventListener('pointercancel', finishDrag);
-
-            window.addEventListener('resize', function() {
-                if (chat.style.left && chat.style.top) {
-                    setPosition(parseFloat(chat.style.left), parseFloat(chat.style.top));
-                }
-            });
         }
 
         function toggleChatMinimize() {
@@ -4910,25 +4809,18 @@ body::before {
             
             isChatMinimized = !isChatMinimized;
             
-            if (isChatMinimized) {
-                chatMessages.style.display = 'none';
-                chatInputArea.style.display = 'none';
-                minimizeBtn.textContent = '+';
-                localStorage.setItem(`chat_minimized_${gameId}`, 'true');
-            } else {
-                chatMessages.style.display = 'flex';
-                chatInputArea.style.display = 'flex';
-                minimizeBtn.textContent = '−';
-                localStorage.setItem(`chat_minimized_${gameId}`, 'false');
-                // Resetar contador de não lidas
+            chatContainer.classList.toggle('is-minimized', isChatMinimized);
+            chatMessages.style.display = isChatMinimized ? 'none' : 'flex';
+            chatInputArea.style.display = isChatMinimized ? 'none' : 'flex';
+            minimizeBtn.textContent = isChatMinimized ? '+' : '−';
+            try {
+                localStorage.setItem(`chat_minimized_${gameId}`, String(isChatMinimized));
+            } catch (e) {}
+            if (!isChatMinimized) {
                 unreadCount = 0;
                 updateChatCount();
+                setTimeout(scrollChatToBottom, 50);
             }
-            // A altura muda ao minimizar/expandir: mantém o chat dentro da tela
-            setTimeout(() => {
-                clampChatToViewport();
-                if (!isChatMinimized) scrollChatToBottom();
-            }, 100);
         }
 
         function sendChatMessage() {
