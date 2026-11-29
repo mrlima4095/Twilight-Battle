@@ -188,6 +188,30 @@ def test_repeated_play_and_draw_errors_are_toasts():
     assert "showActionToast(message, 'warning');\n                return;" in html
 
 
+def test_clicking_non_creature_cards_out_of_turn_shows_details():
+    html = (ROOT / 'templates' / 'game' / 'game.html').read_text()
+
+    # Itens equipáveis (armas/armaduras) abrem a ficha quando não é meu turno.
+    assert 'selectEquippableFromHand(card, index)' in html
+    assert 'window.selectEquippableFromHand = function(card, index)' in html
+    assert (
+        "showCardDetails(card, currentUsername, 'hand', index || 0, false, true);" in html
+    )
+
+    # Feitiços/rituais já usam selectCard, que passa readOnly fora do turno.
+    assert "showCardDetails(card, currentUsername, 'hand', index, false, !myTurn)" in html
+    assert (
+        "if (gameState.current_turn !== currentUsername) {\n"
+        "                // Fora do turno o clique serve para inspecionar a carta, não para jogá-la.\n"
+        "                showCardDetails(card, currentUsername, 'hand', index, false, true);" in html
+    )
+
+    # Cartas em campo e cemitério também ficam somente leitura fora do turno.
+    assert "const readOnly = !gameState || gameState.current_turn !== currentUsername;" in html
+    assert "showCardDetails(card, currentUsername, 'graveyard', 0, false, true);" in html
+    assert "baseType === 'graveyard' ? '💀 Cemitério'" in html
+
+
 def test_armor_durability_labels_are_accurate():
     html = (ROOT / 'templates' / 'game' / 'game.html').read_text()
 

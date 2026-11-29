@@ -1239,6 +1239,7 @@ body::before {
         let firstSelection = null;
         let equipMode = false;
         let selectedItemForEquip = null;
+        let graveyardCards = [];
 
         let chatMessagesContainer = null;
         let chatInput = null;
@@ -1908,6 +1909,7 @@ body::before {
         // | (Recebeu listas)
         socket.on('graveyard_list', function(data) {
             console.log('Cemitério recebido:', data);
+            graveyardCards = Array.isArray(data.cards) ? data.cards : [];
             
             if (!data.cards || data.cards.length === 0) {
                 Swal.fire({
@@ -3199,7 +3201,7 @@ body::before {
                     // Clique esquerdo mantém a ação original; botão direito abre o menu
                     if (isEquippableCard(card)) {
                         cardElement.classList.add('equippable');
-                        cardElement.onclick = () => selectEquippableFromHand(card);
+                        cardElement.onclick = () => selectEquippableFromHand(card, index);
                     } else {
                         cardElement.onclick = () => selectCard(card, index);
                     }
@@ -3668,7 +3670,8 @@ body::before {
             const owner = esc(ownerName || (isOpponent ? 'Oponente' : 'Você'));
             const base = baseType === 'attack'
                 ? '⚔️ Ataque'
-                : (baseType === 'hand' ? '🃏 Mão' : '🛡️ Defesa');
+                : (baseType === 'hand' ? '🃏 Mão'
+                    : (baseType === 'graveyard' ? '💀 Cemitério' : '🛡️ Defesa'));
             const life = card.life != null ? esc(card.life) : '—';
             const lifeMax = card.original_life != null ? ` / ${esc(card.original_life)}` : '';
             const attack = card.attack != null ? esc(card.attack) : '—';
@@ -3816,17 +3819,22 @@ body::before {
 
         function selectGraveyardCard(cardId, cardName) {
             console.log('Carta do cemitério selecionada:', cardId, cardName);
-            
-            // Verificar se é o turno do jogador
-            if (gameState.current_turn !== currentUsername) {
-                Swal.fire({
-                    icon: 'error',
-                    title: 'Não é seu turno!',
-                    text: 'Você só pode reviver cartas no seu turno',
-                    background: '#1a1a2e',
-                    color: '#fff',
-                    confirmButtonColor: '#ffd700'
-                });
+
+            // Fora do turno a carta do cemitério só é inspecionada (sem reviver).
+            if (gameState && gameState.current_turn !== currentUsername) {
+                const card = graveyardCards.find(c => c && c.instance_id === cardId);
+                if (card) {
+                    showCardDetails(card, currentUsername, 'graveyard', 0, false, true);
+                } else {
+                    Swal.fire({
+                        icon: 'info',
+                        title: cardName || 'Carta',
+                        text: 'Carta do cemitério',
+                        background: '#1a1a2e',
+                        color: '#fff',
+                        confirmButtonColor: '#ffd700'
+                    });
+                }
                 return;
             }
             
@@ -3971,7 +3979,8 @@ body::before {
             // Modo normal (jogar carta): sem ação pendente, mostra os detalhes da carta em campo
             if (!selectedCard && actionMode !== 'move') {
                 if (card) {
-                    showCardDetails(card, currentUsername, type, index, false);
+                    const readOnly = !gameState || gameState.current_turn !== currentUsername;
+                    showCardDetails(card, currentUsername, type, index, false, readOnly);
                 }
                 return;
             }
@@ -6074,14 +6083,15 @@ body::before {
         }
 
         // Clique direto no item da mão: avisa e já entra no modo de equipar
-        window.selectEquippableFromHand = function(card) {
-            if (!isEquippableCard(card)) return;
+        window.selectEquippableFromHand = function(card, index) {
+            if (!isEquippableCard(card)) {
+                // Armas, armaduras e itens especiais também têm ficha própria.
+                showCardDetails(card, currentUsername, 'hand', index || 0, false, true);
+                return;
+            }
             if (gameState && gameState.current_turn !== currentUsername) {
-                Swal.fire({
-                    icon: 'error',
-                    title: 'Não é seu turno!',
-                    background: '#1a1a2e', color: '#fff', confirmButtonColor: '#ffd700'
-                });
+                // Fora do turno o clique inspeciona a carta, igual às criaturas.
+                showCardDetails(card, currentUsername, 'hand', index || 0, false, true);
                 return;
             }
             selectItemForEquip(card.instance_id);
