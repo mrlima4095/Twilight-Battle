@@ -265,6 +265,37 @@ def test_payloads_forcam_tool_calling(monkeypatch):
     assert anthropic_answer['tool_calls'][0]['name'] == 'draw'
 
 
+def test_sanitizador_preserva_alma_da_lamina_no_cemiterio():
+    game = _game_with_bot()
+    game.player_data['bot_llm']['hand'] = [{
+        'instance_id': 'blade-1', 'id': 'lamina_almas', 'name': 'Lâmina das Almas',
+        'type': 'weapon', 'attack': 0,
+    }]
+    game.player_data['bot_llm']['attack_bases'][0] = {
+        'instance_id': 'elfo-1', 'id': 'elfo', 'name': 'Elfo',
+        'type': 'creature', 'attack': 100, 'life': 100,
+    }
+    game.graveyard = [{
+        'instance_id': 'soul-dragon', 'id': 'dragao', 'name': 'Dragão',
+        'type': 'creature', 'attack': 250, 'ability': 'dragon_burn',
+    }]
+
+    plan = llm_mod.sanitize_steps(game, 'bot_llm', [{
+        'name': 'equip_item',
+        'arguments': {
+            'item_card_id': 'Lâmina das Almas',
+            'creature_card_id': 'Elfo',
+            'soul_card_id': 'Dragão',
+        },
+    }])
+
+    assert plan[0]['params'] == {
+        'item_card_id': 'blade-1',
+        'creature_card_id': 'elfo-1',
+        'soul_card_id': 'soul-dragon',
+    }
+
+
 def test_sanitizador_aceita_nome_da_carta_e_display_name():
     game = _game_with_bot()
     game.player_data['bot_llm']['hand'] = [{

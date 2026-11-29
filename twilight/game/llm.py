@@ -53,10 +53,14 @@ GAME_TOOLS: list[dict] = [
     }},
     {'type': 'function', 'function': {
         'name': 'equip_item',
-        'description': 'Equipar arma/armadura da mão em uma criatura em campo (não gasta a jogada).',
+        'description': (
+            'Equipar arma/armadura da mão em uma criatura em campo (não gasta a jogada). '
+            'Para Lâmina das Almas, informe soul_card_id do cemitério para absorver ataque/habilidade.'
+        ),
         'parameters': _obj({
             'item_card_id': {**_STR, 'description': 'instance_id do item na mão'},
             'creature_card_id': {**_STR, 'description': 'instance_id da criatura em campo'},
+            'soul_card_id': {**_STR, 'description': 'instance_id/nome da carta no cemitério (Lâmina das Almas)'},
         }, ['item_card_id', 'creature_card_id']),
     }},
     {'type': 'function', 'function': {
@@ -359,7 +363,15 @@ def build_game_context(game, bot: str) -> dict:
         'deck_count': len(game.deck or []),
         'graveyard_count': len(game.graveyard or []),
         'graveyard': [
-            {'instance_id': c.get('instance_id'), 'name': c.get('name'), 'type': c.get('type')}
+            {
+                'instance_id': c.get('instance_id'),
+                'id': c.get('id'),
+                'name': c.get('name'),
+                'type': c.get('type'),
+                'attack': c.get('attack'),
+                'ability': c.get('ability'),
+                'ability_name': c.get('ability_name'),
+            }
             for c in (game.graveyard or []) if c
         ][-20:],
         'actions_used': dict((game.turn_actions_used or {}).get(bot) or {}),
@@ -505,9 +517,11 @@ def sanitize_steps(game, bot: str, calls: list[dict]) -> list[dict[str, Any]]:
             item_id = resolve_card(text(params, 'item_card_id'), hand_cards)
             creature_id = resolve_card(text(params, 'creature_card_id'), field_cards)
             if item_id and creature_id:
-                step = {'action': 'equip_item', 'params': {
-                    'item_card_id': item_id, 'creature_card_id': creature_id,
-                }}
+                step_params = {'item_card_id': item_id, 'creature_card_id': creature_id}
+                soul_id = resolve_card(text(params, 'soul_card_id'), grave_cards)
+                if soul_id:
+                    step_params['soul_card_id'] = soul_id
+                step = {'action': 'equip_item', 'params': step_params}
         elif name == 'swap_positions':
             t1, t2 = params.get('pos1_type'), params.get('pos2_type')
             l1 = len(pdata.get(f'{t1}_bases') or []) if t1 in ('attack', 'defense') else 0

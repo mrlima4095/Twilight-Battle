@@ -1240,6 +1240,7 @@ body::before {
         let equipMode = false;
         let selectedItemForEquip = null;
         let graveyardCards = [];
+        let pendingSoulEquip = null;
 
         let chatMessagesContainer = null;
         let chatInput = null;
@@ -1910,6 +1911,16 @@ body::before {
         socket.on('graveyard_list', function(data) {
             console.log('Cemitério recebido:', data);
             graveyardCards = Array.isArray(data.cards) ? data.cards : [];
+
+            // Busca silenciosa feita ao equipar a Lâmina das Almas.
+            if (data.silent) {
+                if (pendingSoulEquip) {
+                    const pedido = pendingSoulEquip;
+                    pendingSoulEquip = null;
+                    showSoulSelectionModal(pedido.itemCard, pedido.creatureCard);
+                }
+                return;
+            }
             
             if (!data.cards || data.cards.length === 0) {
                 Swal.fire({
@@ -2790,6 +2801,7 @@ body::before {
             console.log('Atualizando botões - isMyTurn:', isMyTurn);
             
             let hasWitch = false;
+            let hasGrandMage = false;
             let hasFenix = false;
             let hasProphet = false;
             let hasCentaur = false;
@@ -2811,7 +2823,11 @@ body::before {
                                 hasProphet = true;
                             }
                         }
-                        else if (card.id === 'mago' || card.id === 'rei_mago' || card.id === 'mago_negro' || card.name.toLowerCase().includes('mago')) { hasWitch = true; }
+                        else if (card.id === 'mago' || card.id === 'rei_mago' || card.id === 'mago_negro' || card.name.toLowerCase().includes('mago')) {
+                            hasWitch = true;
+                            // Rei Mago e Mago Negro concedem todos os feitiços, sem precisar tê-los na mão.
+                            if (card.id === 'rei_mago' || card.id === 'mago_negro') hasGrandMage = true;
+                        }
                         else if (card.id === 'super_centauro' && !card.call_centaurs_used) { hasCentaur = true; }
                         else if (card.id === 'fenix') { hasFenix = true; }
                     }
@@ -2848,8 +2864,9 @@ body::before {
                     }
                 }
                 else if (btn.id === 'spell-btn') {
-                    // Só mostrar se for turno do jogador E ele tiver um mago em campo
-                    if (isMyTurn && hasMage && hasWitch) {
+                    // Rei Mago/Mago Negro sozinhos liberam todos os feitiços;
+                    // o mago comum precisa de um feitiço na mão.
+                    if (isMyTurn && (hasGrandMage || (hasMage && hasWitch))) {
                         btn.style.display = 'inline-block';
                         btn.disabled = false;
                     } else {
@@ -3685,7 +3702,12 @@ body::before {
                         itemData.attack ? `⚔️ +${esc(itemData.attack)}` : '',
                         itemData.protection ? `🛡️ +${esc(itemData.protection)}` : '',
                         itemData.life ? `❤️ +${esc(itemData.life)}` : '',
-                        itemData.ability ? `✨ ${esc(itemData.ability)}` : ''
+                        itemData.ability
+                            ? `✨ ${esc(itemData.ability_name || itemData.ability)}`
+                            : '',
+                        itemData.absorbed_card_name
+                            ? `💀 Absorveu ${esc(itemData.absorbed_card_name)}`
+                            : '',
                     ].filter(Boolean).join(' · ');
                     const isArmor = itemData.type === 'armor' || itemData.id === 'capacete_trevas';
                     const hasDurability = itemData.durability != null && itemData.max_durability != null;
@@ -3940,19 +3962,15 @@ body::before {
                         background: '#1a1a2e',
                         color: '#fff'
                     }).then((result) => {
-                        if (result.isConfirmed) {
-                            socket.emit('player_action', {
-                                game_id: gameId,
-                                action: 'equip_item',
-                                params: {
-                                    item_card_id: selectedItemForEquip.instance_id,
-                                    creature_card_id: card.instance_id
-                                }
-                            });
-                            
-                            // Desativar modo equipar
-                            cancelEquipMode();
+                        if (!result.isConfirmed) return;
+                        const itemCard = selectedItemForEquip;
+                        const creatureCard = card;
+                        if (itemCard && itemCard.id === 'lamina_almas') {
+                            // A Lâmina escolhe uma alma no cemitério antes de equipar.
+                            openSoulSelection(itemCard, creatureCard);
+                            return;
                         }
+                        emitEquipItem(itemCard, creatureCard);
                     });
                 } else {
                     // Clique em slot vazio/carta que não é criatura: sai do modo equipar.
@@ -6139,6 +6157,98 @@ body::before {
                 color: '#fff'
             });
         };
+
+        window.emitEquipItem = function(itemCard, creatureCard, soulCardId) {
+            if (!itemCard || !creatureCard) {
+                cancelEquipMode();
+                return;
+            }
+            const params = {
+                item_card_id: itemCard.instance_id,
+                creature_card_id: creatureCard.instance_id,
+            };
+            if (soulCardId) params.soul_card_id = soulCardId;
+            socket.emit('player_action', {
+                game_id: gameId,
+                action: 'equip_item',
+                params: params,
+            });
+            cancelEquipMode();
+        };
+
+        window.openSoulSelection = function(itemCard, creatureCard) {
+            pendingSoulEquip = { itemCard: itemCard, creatureCard: creatureCard };
+            socket.emit('get_graveyard', { game_id: gameId, silent: true });
+        };
+
+        window.showSoulSelectionModal = function(itemCard, creatureCard) {
+            const cards = graveyardCards.filter(Boolean);
+            if (!cards.length) {
+                emitEquipItem(itemCard, creatureCard);
+                return;
+            }
+
+            const iconFor = card => {
+                if (card.type === 'creature') return '👤';
+                if (card.type === 'spell') return '✨';
+                if (card.type === 'weapon') return '⚔️';
+                if (card.type === 'armor') return '🛡️';
+                if (card.type === 'rune' || card.id === 'runa') return '🔷';
+                if (card.type === 'talisman') return '🔮';
+                return '📦';
+            };
+            const options = cards.map((card, index) => {
+                const ability = card.ability_name || card.ability
+                    || (card.id === 'dragao' ? 'Queimadura do Dragão'
+                        : (card.id === 'medusa' ? 'Olhar de Pedra' : ''));
+                const detail = [
+                    friendlyType(card.type),
+                    card.attack != null ? `⚔️ ${escapeHtml(card.attack)}` : '',
+                    ability ? `✨ ${escapeHtml(ability)}` : '',
+                ].filter(Boolean).join(' · ');
+                const text = card.ability_text || card.description || '';
+                return `<label style="display:flex;align-items:flex-start;gap:10px;padding:10px;margin:6px 0;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.12);border-radius:10px;cursor:pointer;">
+                    <input type="radio" name="soul-card" value="${index}" style="margin-top:5px;">
+                    <span style="font-size:1.35rem;">${iconFor(card)}</span>
+                    <span style="text-align:left;color:#fff;">
+                        <strong style="color:#f0c14b;">${escapeHtml(card.name || 'Carta')}</strong><br>
+                        <small style="color:#b8b0cc;">${detail}</small>
+                        ${text ? `<br><small style="color:#8be9a3;">${escapeHtml(text)}</small>` : ''}
+                    </span>
+                </label>`;
+            }).join('');
+
+            Swal.fire({
+                title: '💀 Lâmina das Almas',
+                html: `<div style="text-align:left;color:#fff;max-height:360px;overflow-y:auto;">
+                    <p style="margin-bottom:10px;color:#d8d0eb;">Escolha uma carta do cemitério para absorver o <strong>ataque</strong> e a <strong>habilidade</strong> dela. Ex.: Dragão queima as cartas inimigas por 2 turnos.</p>
+                    ${options}
+                </div>`,
+                width: 'min(620px, calc(100vw - 24px))',
+                showCancelButton: true,
+                confirmButtonText: '🗡️ Absorver e equipar',
+                cancelButtonText: 'Cancelar',
+                confirmButtonColor: '#f0c14b',
+                cancelButtonColor: '#ff4444',
+                background: '#1a1a2e',
+                color: '#fff',
+                preConfirm: () => {
+                    const checked = Swal.getPopup().querySelector('input[name="soul-card"]:checked');
+                    if (!checked) {
+                        Swal.showValidationMessage('Escolha uma carta do cemitério');
+                        return false;
+                    }
+                    return Number(checked.value);
+                },
+            }).then(result => {
+                if (result.isConfirmed && result.value != null) {
+                    emitEquipItem(itemCard, creatureCard, cards[result.value].instance_id);
+                } else if (result.isDismissed) {
+                    cancelEquipMode();
+                }
+            });
+        };
+
         // | (Cancelar ação)
         window.cancelEquipMode = function() {
             equipMode = false;

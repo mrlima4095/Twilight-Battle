@@ -405,7 +405,8 @@ def handle_get_graveyard(data):
     
     emit('graveyard_list', {
         'cards': graveyard_cards,
-        'count': len(graveyard_cards)
+        'count': len(graveyard_cards),
+        'silent': bool((data or {}).get('silent')),
     })
 
 @socketio.on('get_spells')
@@ -787,7 +788,12 @@ def handle_player_action(data):
                 broadcast_system_message(game_id, log_message, detail=detail)
 
         elif action == 'equip_item':
-            result = game.equip_item_to_creature(player_name, params['item_card_id'], params['creature_card_id'])
+            result = game.equip_item_to_creature(
+                player_name,
+                params['item_card_id'],
+                params['creature_card_id'],
+                params.get('soul_card_id'),
+            )
             if result and result.get('success'):
                 if fog:
                     log_message = f"🔰 {player_name} equipou um item (névoa)"

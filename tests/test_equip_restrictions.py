@@ -106,3 +106,73 @@ def test_bot_respeita_as_mesmas_restricoes():
     helmet = _card('capacete_trevas', 'h1')
     helmet2 = _card('capacete_sentinela', 'h2')
     assert bot._can_equip(helmet2, {**elfo, 'equipped_items': [helmet]}) is False
+
+
+def test_lamina_das_almas_absorve_ataque_e_queima_como_dragao():
+    g = _game()
+    creature = _creature('elfo', 'c1')
+    blade = _card('lamina_almas', 'w1')
+    g.player_data['alice']['hand'].append(blade)
+    g.player_data['alice']['attack_bases'][0] = creature
+    g.graveyard = [_card('dragao', 'g1')]
+
+    result = g.equip_item_to_creature('alice', 'w1', 'c1', soul_card_id='g1')
+
+    assert result['success'] is True
+    assert result['absorbed'] == 'Dragão'
+    assert creature['attack'] == CARDS['elfo']['attack'] + CARDS['dragao']['attack']
+
+    equipped = creature['equipped_items'][0]
+    assert equipped['ability'] == 'dragon_burn'
+    assert equipped['absorbed_card_id'] == 'dragao'
+
+    defender = g.player_data['bob']
+    defender['attack_bases'][0] = _creature('mago', 'd1')
+    defender['defense_bases'][0] = _creature('orc', 'd2')
+
+    effects = g.apply_dragon_burn(defender, 'alice')
+
+    assert effects[0]['type'] == 'dragon_burn'
+    for base in ('attack_bases', 'defense_bases'):
+        burn = next(
+            eff for eff in defender[base][0]['effects'] if eff['type'] == 'burn'
+        )
+        assert burn['turns_remaining'] == 2
+        assert burn['damage'] == 50
+
+
+def test_lamina_das_almas_absorve_petrificacao_da_medusa():
+    g = _game()
+    creature = _creature('elfo', 'c1')
+    g.player_data['alice']['hand'].append(_card('lamina_almas', 'w1'))
+    g.player_data['alice']['attack_bases'][0] = creature
+    g.graveyard = [_card('medusa', 'g2')]
+
+    result = g.equip_item_to_creature('alice', 'w1', 'c1', soul_card_id='g2')
+
+    assert result['success'] is True
+    equipped = creature['equipped_items'][0]
+    assert equipped['ability'] == 'medusa_petrify'
+    assert equipped['medusa_petrify_uses'] == 2
+
+    defender = g.player_data['bob']
+    target = _creature('elfo', 'd1')
+    defender['attack_bases'][0] = target
+    effects = g.apply_medusa_petrify(defender, 'alice')
+
+    assert effects[0]['type'] == 'medusa_petrify'
+    assert target['petrified'] is True
+    assert equipped['medusa_petrify_uses'] == 1
+
+
+def test_lamina_sem_alma_escolhe_a_melhor_do_cemiterio():
+    g = _game()
+    creature = _creature('elfo', 'c1')
+    g.player_data['alice']['hand'].append(_card('lamina_almas', 'w1'))
+    g.player_data['alice']['attack_bases'][0] = creature
+    g.graveyard = [_card('espada_ferro', 'g1'), _card('dragao', 'g2')]
+
+    result = g.equip_item_to_creature('alice', 'w1', 'c1')
+
+    assert result['success'] is True
+    assert result['absorbed'] == 'Dragão'

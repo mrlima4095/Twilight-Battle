@@ -225,6 +225,20 @@ def _item_fits_creature(game, item: dict, creature: dict) -> bool:
     )
 
 
+def _best_soul_card_id(game) -> Optional[str]:
+    """Escolhe a melhor alma do cemitério para a Lâmina das Almas."""
+    graveyard = [c for c in (getattr(game, 'graveyard', None) or []) if c]
+    if not graveyard:
+        return None
+
+    def score(card):
+        ability = card.get('ability')
+        bonus = 1000 if ability == 'dragon_burn' else 500 if ability == 'medusa_petrify' else 0
+        return bonus + int(card.get('attack') or 0)
+
+    return max(graveyard, key=score).get('instance_id')
+
+
 def _plan_equip(game, hand: list, attack: list, defense: list, smart: bool) -> Optional[dict]:
     """Equipa um item da mão em uma criatura em campo (não gasta o 'play')."""
     creatures = [
@@ -253,19 +267,28 @@ def _plan_equip(game, hand: list, attack: list, defense: list, smart: bool) -> O
                 + int(item.get("attack_bonus") or 0)
                 + int(item.get("protection") or 0) // 4
             )
+            if item.get("id") == "lamina_almas":
+                soul_id = _best_soul_card_id(game)
+                soul = next(
+                    (c for c in (getattr(game, 'graveyard', None) or [])
+                     if c and c.get('instance_id') == soul_id),
+                    None,
+                )
+                bonus += int((soul or {}).get('attack') or 0)
             return bonus + (50 if creature.get("instance_id") in attack_ids else 0)
 
         item, creature = max(pairs, key=value)
     else:
         item, creature = random.choice(pairs)
 
-    return {
-        "action": "equip_item",
-        "params": {
-            "item_card_id": item.get("instance_id"),
-            "creature_card_id": creature.get("instance_id"),
-        },
+    params = {
+        "item_card_id": item.get("instance_id"),
+        "creature_card_id": creature.get("instance_id"),
     }
+    if item.get("id") == "lamina_almas":
+        params["soul_card_id"] = _best_soul_card_id(game)
+
+    return {"action": "equip_item", "params": params}
 
 
 def _field_creatures(pdata: dict) -> list[tuple[str, int, dict]]:
@@ -778,6 +801,7 @@ def _run_one_action(game, bot: str, step: dict) -> tuple[bool, Optional[dict], s
             bot,
             params.get("item_card_id"),
             params.get("creature_card_id"),
+            params.get("soul_card_id"),
         )
         if result and result.get("success"):
             if getattr(game, "has_fog", lambda: False)():

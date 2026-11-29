@@ -81,6 +81,38 @@ def test_hard_bot_equipa_arma_e_aumenta_ataque(monkeypatch):
     assert player['hand'] == []
 
 
+def test_bot_escolhe_alma_para_lamina_das_almas(monkeypatch):
+    game = _game('BOTAI-SOUL')
+    bot = 'bot_1'
+    player = game.player_data[bot]
+    player['attack_bases'][0] = _creature('atk-soul')
+    player['hand'] = [{
+        'instance_id': 'item-blade',
+        'id': 'lamina_almas',
+        'name': 'Lâmina das Almas',
+        'type': 'weapon',
+        'attack': 0,
+    }]
+    game.graveyard = [
+        {'instance_id': 'soul-sword', 'id': 'espada_ferro', 'name': 'Espada de Ferro',
+         'type': 'weapon', 'attack': 256},
+        {'instance_id': 'soul-dragon', 'id': 'dragao', 'name': 'Dragão',
+         'type': 'creature', 'attack': 250, 'ability': 'dragon_burn'},
+    ]
+    monkeypatch.setattr(ai.random, 'random', lambda: 0.0)
+
+    plan = ai.plan_bot_actions(game, bot, 'hard')
+    step = next(s for s in plan if s['action'] == 'equip_item')
+
+    assert step['params']['soul_card_id'] == 'soul-dragon'
+
+    ok, result, _ = ai._run_one_action(game, bot, step)
+    assert ok is True, result
+    equipped = player['attack_bases'][0]['equipped_items'][0]
+    assert equipped['absorbed_card_id'] == 'dragao'
+    assert equipped['ability'] == 'dragon_burn'
+
+
 def test_turno_do_bot_executa_ataque_contra_outro_bot(monkeypatch):
     game = _game('BOTAI-TURN')
     _arm_all(game)

@@ -212,6 +212,27 @@ def test_clicking_non_creature_cards_out_of_turn_shows_details():
     assert "baseType === 'graveyard' ? '💀 Cemitério'" in html
 
 
+def test_lamina_das_almas_abre_modal_do_cemiterio():
+    html = (ROOT / 'templates' / 'game' / 'game.html').read_text()
+
+    assert "itemCard.id === 'lamina_almas'" in html
+    assert 'window.openSoulSelection = function(itemCard, creatureCard)' in html
+    assert "socket.emit('get_graveyard', { game_id: gameId, silent: true });" in html
+    assert 'window.showSoulSelectionModal = function(itemCard, creatureCard)' in html
+    assert 'name="soul-card"' in html
+    assert "if (soulCardId) params.soul_card_id = soulCardId;" in html
+    assert '💀 Absorveu ${esc(itemData.absorbed_card_name)}' in html
+    assert "data.silent" in html
+
+
+def test_spell_button_aparece_com_rei_mago_ou_mago_negro_sozinho():
+    html = (ROOT / 'templates' / 'game' / 'game.html').read_text()
+
+    assert 'let hasGrandMage = false;' in html
+    assert "if (card.id === 'rei_mago' || card.id === 'mago_negro') hasGrandMage = true;" in html
+    assert 'isMyTurn && (hasGrandMage || (hasMage && hasWitch))' in html
+
+
 def test_armor_durability_labels_are_accurate():
     html = (ROOT / 'templates' / 'game' / 'game.html').read_text()
 

@@ -147,8 +147,29 @@ class Game:
     @staticmethod
     def _ensure_ability_charges(card):
         """Inicializa contadores de habilidades limitadas ao entrar em campo."""
-        if card and card.get('id') == 'medusa':
+        if card and (
+            card.get('id') == 'medusa' or card.get('ability') == 'medusa_petrify'
+        ):
             card.setdefault('medusa_petrify_uses', 2)
+
+    @staticmethod
+    def _card_has_ability(card, ability):
+        """Considera a própria carta (id/ability) e os itens equipados nela."""
+        if not card:
+            return False
+        ability_ids = {
+            'dragon_burn': {'dragao'},
+            'medusa_petrify': {'medusa'},
+        }
+        if card.get('ability') == ability or card.get('id') in ability_ids.get(ability, ()):
+            return True
+        return any(
+            eq and (
+                eq.get('ability') == ability
+                or eq.get('id') in ability_ids.get(ability, ())
+            )
+            for eq in (card.get('equipped_items') or [])
+        )
 
     @staticmethod
     def _is_ninfa(card):
@@ -1384,9 +1405,15 @@ class Game:
 
         # Efeitos das criaturas que atacaram (Medusa/Dragão)
         creature_effects = []
-        if any(entry.get('card', {}).get('id') == 'medusa' for entry in attacking_cards):
+        if any(
+            self._card_has_ability(entry.get('card'), 'medusa_petrify')
+            for entry in attacking_cards
+        ):
             creature_effects.extend(self.apply_medusa_petrify(defender, username))
-        if any(entry.get('card', {}).get('id') == 'dragao' for entry in attacking_cards):
+        if any(
+            self._card_has_ability(entry.get('card'), 'dragon_burn')
+            for entry in attacking_cards
+        ):
             creature_effects.extend(self.apply_dragon_burn(defender, username))
         
         return {
@@ -1416,10 +1443,20 @@ class Game:
         if not attacker or not defender:
             return []
 
-        medusa = next(
-            (card for card in attacker['attack_bases'] if card and card.get('id') == 'medusa'),
-            None,
-        )
+        medusa = None
+        for card in attacker['attack_bases']:
+            if not card:
+                continue
+            if card.get('id') == 'medusa' or card.get('ability') == 'medusa_petrify':
+                medusa = card
+                break
+            medusa = next(
+                (eq for eq in (card.get('equipped_items') or [])
+                 if eq and eq.get('ability') == 'medusa_petrify'),
+                None,
+            )
+            if medusa:
+                break
         if not medusa:
             return []
 
@@ -1460,7 +1497,8 @@ class Game:
             return []
 
         has_dragon = any(
-            card and card.get('id') == 'dragao' for card in attacker['attack_bases']
+            self._card_has_ability(card, 'dragon_burn')
+            for card in attacker['attack_bases']
         )
         if not has_dragon:
             return []
@@ -2262,8 +2300,32 @@ class Game:
                         card['attack'] = int(card.get('attack', 0) or 0) - old + new
                         eq['_applied_attack'] = new
 
-    def equip_item_to_creature(self, username, item_card_id, creature_card_id):
-        """Equipa um item em uma criatura"""
+    def _soul_card_for_blade(self, soul_card_id=None):
+        """Carta do cemitério cujo ataque/habilidade a Lâmina das Almas absorve."""
+        grave = [c for c in (self.graveyard or []) if c]
+        if not grave:
+            return None
+        if soul_card_id:
+            for card in grave:
+                if card.get('instance_id') == soul_card_id or card.get('id') == soul_card_id:
+                    return card
+            key = str(soul_card_id).strip().lower()
+            for card in grave:
+                if str(card.get('name') or '').strip().lower() == key:
+                    return card
+
+        # Sem escolha explícita: pega a melhor alma disponível (dragão primeiro).
+        def score(card):
+            ability = card.get('ability')
+            return (
+                (1000 if ability == 'dragon_burn' else 500 if ability == 'medusa_petrify' else 0)
+                + int(card.get('attack') or 0)
+            )
+
+        return max(grave, key=score)
+
+    def equip_item_to_creature(self, username, item_card_id, creature_card_id, soul_card_id=None):
+        """Equipa um item em uma criatura (Lâmina das Almas pode absorver uma alma)."""
 
         player = self.player_data.get(username)
         if not player:
@@ -2383,6 +2445,35 @@ class Game:
         item_card.pop('_applied_life', None)
         item_card.pop('_applied_spell_resist', None)
 
+        # Lâmina das Almas: copia ataque e habilidade da carta escolhida no cemitério.
+        absorbed = None
+        if item_card.get('id') == 'lamina_almas':
+            absorbed = self._soul_card_for_blade(soul_card_id)
+            item_card.pop('absorbed_card_id', None)
+            item_card.pop('absorbed_card_name', None)
+            item_card.pop('ability_name', None)
+            item_card.pop('trigger', None)
+            item_card.pop('ability_text', None)
+            item_card.pop('ability', None)
+            item_card['attack'] = 0
+            if absorbed:
+                ability = absorbed.get('ability')
+                if not ability and absorbed.get('id') == 'dragao':
+                    ability = 'dragon_burn'
+                if not ability and absorbed.get('id') == 'medusa':
+                    ability = 'medusa_petrify'
+                item_card['attack'] = int(absorbed.get('attack') or 0)
+                item_card['absorbed_card_id'] = absorbed.get('id')
+                item_card['absorbed_card_name'] = absorbed.get('name')
+                item_card['ability'] = ability
+                item_card['ability_name'] = absorbed.get('ability_name')
+                item_card['trigger'] = absorbed.get('trigger')
+                item_card['ability_text'] = (
+                    absorbed.get('ability_text') or absorbed.get('description')
+                )
+                if ability == 'medusa_petrify':
+                    self._ensure_ability_charges(item_card)
+
         # Armas dinâmicas (clava / adaga): aplica valor efetivo e guarda para refresh
         if item_card.get('ability') in ('crepusculo_dagger', 'orc_club') or item_card.get('id') in (
             'adaga_crepusculo', 'clava_orc',
@@ -2416,9 +2507,12 @@ class Game:
                     fog_message=f'🌳 Peitoral de Carvalho: uma criatura de {username} resiste ao próximo feitiço hostil!',
                 )
         
+        soul_message = ''
+        if absorbed:
+            soul_message = f' (absorveu {absorbed.get("name", "uma alma")})'
         broadcast_system_message(
             self.game_id,
-            f'🔧 {username} equipou {item_card["name"]} em {target_creature["name"]}',
+            f'🔧 {username} equipou {item_card["name"]} em {target_creature["name"]}{soul_message}',
             fog_message=f'🔧 {username} equipou um item em uma criatura (névoa)',
         )
 
@@ -2426,7 +2520,10 @@ class Game:
             'success': True,
             'creature': target_creature['name'],
             'item': item_card['name'],
-            'message': f"{item_card['name']} equipado em {target_creature['name']}"
+            'absorbed': absorbed.get('name') if absorbed else None,
+            'message': (
+                f"{item_card['name']} equipado em {target_creature['name']}{soul_message}"
+            ),
         }
 
     def unequip_item_from_creature(self, username, item_card_id, creature_card_id):
@@ -2543,7 +2640,10 @@ class Game:
                 'life': card.get('life', 0),
                 'attack': card.get('attack', 0),
                 'protection': card.get('protection', 0),
-                'id': card.get('id', 'unknown')
+                'id': card.get('id', 'unknown'),
+                'ability': card.get('ability'),
+                'ability_name': card.get('ability_name'),
+                'ability_text': card.get('ability_text'),
             }
             graveyard_info.append(card_info)
         return graveyard_info
