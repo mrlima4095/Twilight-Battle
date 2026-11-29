@@ -73,24 +73,24 @@ body::before {
 
 /* ── Header HUD ── */
 .game-header {
-  display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px;
-  padding: 12px 16px; margin-bottom: 14px;
+  display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px;
+  padding: 6px 10px; margin-bottom: 8px;
   background: var(--panel); backdrop-filter: blur(16px);
-  border: 1px solid var(--border); border-radius: 16px;
+  border: 1px solid var(--border); border-radius: 12px;
   box-shadow: var(--shadow);
 }
 .game-title {
-  font-family: var(--font-display); font-size: 1.25rem; font-weight: 700;
+  font-family: var(--font-display); font-size: 1rem; font-weight: 700;
   background: linear-gradient(120deg, #fff6d0, var(--gold));
   -webkit-background-clip: text; background-clip: text; color: transparent;
-  display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+  display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
   flex: 1 1 220px;
 }
 .game-title a {
-  font-family: var(--font-ui); font-size: .78rem !important; margin-left: 0 !important;
+  font-family: var(--font-ui); font-size: .7rem !important; margin-left: 0 !important;
   color: var(--muted) !important; text-decoration: none !important;
-  display: inline-flex; align-items: center; min-height: 44px;
-  padding: 8px 12px; border-radius: 999px; border: 1px solid rgba(255,255,255,.1);
+  display: inline-flex; align-items: center; min-height: 26px;
+  padding: 3px 8px; border-radius: 999px; border: 1px solid rgba(255,255,255,.1);
   transition: .2s;
 }
 .game-title a:hover { color: var(--gold) !important; border-color: var(--border); }
@@ -99,7 +99,7 @@ body::before {
   flex: 2 1 360px;
 }
 .time-indicator, .turn-indicator, .session-indicator {
-  padding: 7px 12px; border-radius: 999px; font-size: .82rem; font-weight: 600;
+  padding: 4px 8px; border-radius: 999px; font-size: .74rem; font-weight: 600;
   border: 1px solid rgba(255,255,255,.08); background: rgba(0,0,0,.3);
 }
 .time-indicator.time-day {
@@ -124,10 +124,10 @@ body::before {
 }
 .header-actions { margin-left: 0; display: flex; gap: 8px; }
 #leave-game-btn {
-  min-height: 44px;
+  min-height: 28px;
   background: linear-gradient(135deg, #ff4d6d, #c9184a) !important;
-  color: #fff !important; padding: 10px 16px !important; border: none !important;
-  border-radius: 12px !important; font-weight: 700 !important; cursor: pointer !important;
+  color: #fff !important; padding: 5px 10px !important; border: none !important;
+  border-radius: 8px !important; font-weight: 700 !important; cursor: pointer !important;
   font-family: inherit; box-shadow: 0 6px 18px rgba(255,77,109,.25);
   transition: .2s;
 }
@@ -763,7 +763,7 @@ body::before {
   }
   .game-header {
     grid-column: 1; grid-row: 1;
-    margin-bottom: 0; padding: 8px 14px; gap: 8px;
+    margin-bottom: 0; padding: 6px 10px; gap: 6px;
   }
   .waiting-room {
     grid-column: 1; grid-row: 2 / -1; z-index: 2;
@@ -918,8 +918,8 @@ body::before {
 @media (max-width: 640px) {
   /* Reserva a faixa de baixo para o chat e evita que ele cubra os botões. */
   .game-container { padding: 8px 8px calc(76px + var(--safe-bottom)); }
-  .game-header { padding: 8px 10px; gap: 8px; }
-  .game-title { font-size: 1.1rem; gap: 8px; }
+  .game-header { padding: 6px 8px; gap: 6px; }
+  .game-title { font-size: 1rem; gap: 6px; }
   .waiting-room { padding: 22px 14px; margin: 16px auto; }
   .lobby-modifiers { grid-template-columns: 1fr; }
   #player-names { max-height: min(34vh, 260px); }
@@ -3488,7 +3488,7 @@ body::before {
             const actions = [
                 {
                     icon: '👁️', label: 'Ver detalhes da carta',
-                    run: () => showCardDetails(card, currentUsername, 'hand', index, false),
+                    run: () => showCardDetails(card, currentUsername, 'hand', index, false, !myTurn),
                 },
             ];
             if (isEquippableCard(card)) {
@@ -3526,8 +3526,45 @@ body::before {
             showCardActionMenu(evt, card.name || 'Carta', `🃏 Mão · ${friendlyType(card.type)}`, actions);
         }
 
-        // Clique numa carta do campo (sua ou do oponente) abre os detalhes completos
-        function showCardDetails(card, ownerName, baseType, index, isOpponent) {
+        // Requisitos espelham o motor (engine.py) para habilitar ações no modal da carta.
+        function hasMageForSpell() {
+            const playerData = gameState.players[currentUsername];
+            if (!playerData) return false;
+            return [...(playerData.attack_bases || []), ...(playerData.defense_bases || [])].some(card => {
+                if (!card || card.type !== 'creature') return false;
+                if (card.id === 'mago') return !card.blocked;
+                return card.id === 'rei_mago' || card.id === 'mago_negro';
+            });
+        }
+
+        function ritualRequirement(cardId) {
+            const playerData = gameState.players[currentUsername];
+            if (!playerData) return { ok: false, reason: '' };
+            const field = [...(playerData.attack_bases || []), ...(playerData.defense_bases || [])];
+            const has = id => field.some(card => card && card.id === id);
+            if (cardId === 'ritual_157') {
+                const zumbis = field.filter(card => card && card.id === 'zumbi').length;
+                const elfosDefesa = (playerData.defense_bases || []).filter(card => card && card.id === 'elfo').length;
+                if (!has('apofis')) return { ok: false, reason: 'Requer Apofis em campo' };
+                if (!has('mago_negro')) return { ok: false, reason: 'Requer Mago Negro em campo' };
+                if (zumbis < 6) return { ok: false, reason: `Requer 6 zumbis em campo (tem ${zumbis})` };
+                if (elfosDefesa < 2) return { ok: false, reason: `Requer 2 elfos em defesa (tem ${elfosDefesa})` };
+                return { ok: true, reason: '✅ Condições atendidas' };
+            }
+            if (cardId === 'ritual_amor') {
+                if (!has('ninfa')) return { ok: false, reason: 'Requer Ninfa Belly Lorem em campo' };
+                if (!has('vampiro_tayler')) return { ok: false, reason: 'Requer Vampiro Necrothic Tayler em campo' };
+                return { ok: true, reason: '✅ Condições atendidas' };
+            }
+            return { ok: true, reason: '' };
+        }
+
+        // Clique numa carta do campo (sua ou do oponente) abre os detalhes completos.
+        function showCardDetails(card, ownerName, baseType, index, isOpponent, readOnly) {
+            // Abrir detalhes (ex.: carta de oponente) também encerra um equipamento pendente.
+            if (equipMode) {
+                cancelEquipMode();
+            }
             if (!card) {
                 Swal.fire({
                     icon: 'info',
@@ -3560,18 +3597,22 @@ body::before {
                     ].filter(Boolean).join(' · ');
                     const isArmor = itemData.type === 'armor' || itemData.id === 'capacete_trevas';
                     const hasDurability = itemData.durability != null && itemData.max_durability != null;
-                    const pristine = !hasDurability
-                        || Number(itemData.durability) >= Number(itemData.max_durability);
-                    const durabilityHtml = isArmor
-                        ? `<br><small style="color:${pristine ? '#8be9a3' : '#ff8fa3'};">`
-                          + `🛡️ Durabilidade: ${hasDurability ? `${esc(itemData.durability)}/${esc(itemData.max_durability)}` : '—'}`
-                          + `${pristine ? '' : ' (já absorveu dano)'}</small>`
+                    const durability = hasDurability ? Number(itemData.durability) : null;
+                    const maxDurability = hasDurability ? Number(itemData.max_durability) : null;
+                    const broken = isArmor && hasDurability && durability <= 0;
+                    const worn = isArmor && hasDurability && durability > 0 && durability < maxDurability;
+                    const pristine = !hasDurability || durability >= maxDurability;
+                    const durabilityHtml = isArmor && hasDurability
+                        ? `<br><small style="color:${pristine ? '#8be9a3' : worn ? '#ffb347' : '#ff8fa3'};">`
+                          + `🛡️ Durabilidade: ${esc(itemData.durability)}/${esc(itemData.max_durability)}`
+                          + `${pristine ? '' : (worn ? ' (desgastada)' : ' (quebrada)')}</small>`
                         : '';
-                    const canUnequip = !isOpponent && (!isArmor || pristine);
+                    // Quebrada libera o slot; desgastada (dano parcial) fica presa até quebrar.
+                    const canUnequip = !readOnly && !isOpponent && (!isArmor || pristine || broken);
                     const unequipBtn = isOpponent ? '' : `<button type="button"
                         class="swal2-styled"
                         style="margin-top:7px;padding:5px 10px;font-size:.78rem;background:${canUnequip ? '#e2b341' : '#555'};color:#111;font-weight:700;"
-                        ${canUnequip ? '' : 'disabled title="Esta armadura já absorveu dano e não pode ser removida"'}
+                        ${canUnequip ? '' : 'disabled title="Esta armadura absorveu dano e só pode ser removida ao quebrar"'}
                         onclick="unequipItemFromCard('${esc(itemData.instance_id || '')}', '${esc(card.instance_id || '')}')">
                         ${canUnequip ? '🔓 Desequipar' : '🔒 Desgastada'}
                     </button>`;
@@ -3618,6 +3659,31 @@ body::before {
                    </div>`
                 : '';
 
+            // Ações disponíveis direto na ficha da carta (somente no meu turno).
+            let cardActionHtml = '';
+            if (!readOnly && !isOpponent && baseType === 'hand'
+                    && gameState.current_turn === currentUsername) {
+                const cardKey = esc(card.id || card.instance_id || card.name || '');
+                if (card.type === 'spell' && hasMageForSpell()) {
+                    cardActionHtml = `
+                        <div style="margin-top:14px;text-align:center;">
+                            <button type="button" class="swal2-styled"
+                                style="padding:8px 16px;background:#4a90e2;color:#fff;font-weight:700;"
+                                onclick="selectSpell('${cardKey}')">✨ Usar feitiço</button>
+                        </div>`;
+                } else if (card.type === 'ritual') {
+                    const check = ritualRequirement(card.id);
+                    cardActionHtml = `
+                        <div style="margin-top:14px;text-align:center;">
+                            ${check.reason ? `<div style="font-size:.8rem;color:${check.ok ? '#8be9a3' : '#ff8fa3'};margin-bottom:6px;">${esc(check.reason)}</div>` : ''}
+                            <button type="button" class="swal2-styled"
+                                style="padding:8px 16px;background:${check.ok ? '#9370db' : '#555'};color:#fff;font-weight:700;"
+                                ${check.ok ? '' : 'disabled title="Requisitos não atendidos"'}
+                                onclick="selectRitual('${cardKey}')">📿 Realizar ritual</button>
+                        </div>`;
+                }
+            }
+
             Swal.fire({
                 title: esc(card.name || 'Carta'),
                 html: `
@@ -3648,6 +3714,7 @@ body::before {
                         <div style="padding:9px;border-radius:10px;background:rgba(0,0,0,.3);color:#d8d0eb;font-size:.85em;max-height:180px;overflow-y:auto;">
                             ${abilities || 'Sem habilidades extras'}
                         </div>
+                        ${cardActionHtml}
                     </div>
                 `,
                 width: 'min(620px, calc(100vw - 24px))',
@@ -3744,6 +3811,8 @@ body::before {
                 if (card && card.type === 'creature') {
                     const restriction = equipRestriction(selectedItemForEquip, card);
                     if (restriction) {
+                        // Alvo inválido: encerra o modo equipar junto com o aviso.
+                        cancelEquipMode();
                         Swal.fire({
                             icon: 'error',
                             title: 'Não dá para equipar',
@@ -3789,6 +3858,8 @@ body::before {
                         }
                     });
                 } else {
+                    // Clique em slot vazio/carta que não é criatura: sai do modo equipar.
+                    cancelEquipMode();
                     Swal.fire({
                         icon: 'error',
                         title: 'Alvo inválido',
@@ -4302,13 +4373,8 @@ body::before {
 
         function selectCard(card, index, sourceEl) {
             if (gameState.current_turn !== currentUsername) {
-                Swal.fire({
-                    icon: 'error',
-                    title: 'Não é seu turno!',
-                    background: '#1a1a2e',
-                    color: '#fff',
-                    confirmButtonColor: '#ffd700'
-                });
+                // Fora do turno o clique serve para inspecionar a carta, não para jogá-la.
+                showCardDetails(card, currentUsername, 'hand', index, false, true);
                 return;
             }
             
@@ -5553,51 +5619,21 @@ body::before {
                 }
             });
         };
-        window.selectSpell = function(spellId) {
+        window.selectSpell = function(spellId, needsTarget) {
             Swal.close();
-            
-            const playerData = gameState.players[currentUsername];
-            let hasReiMago = false;
-            let hasMagoNegro = false;
-            
-            for (let card of [...playerData.attack_bases, ...playerData.defense_bases]) {
-                if (card) {
-                    if (card.id === 'rei_mago') hasReiMago = true;
-                    if (card.id === 'mago_negro') hasMagoNegro = true;
-                }
-            }
-            
-            // Se for feitiço de cura, sempre mostrar seleção de alvo
-            if (spellId === 'feitico_cura') {
+
+            // Feitiços com alvo precisam da seleção independente do mago em campo.
+            const targetSpells = ['feitico_cortes', 'feitico_troca', 'feitico_capitalista', 'feitico_cura'];
+            if (needsTarget === true || targetSpells.includes(spellId)) {
                 showTargetSelection(spellId);
                 return;
             }
-            
-            // Para outros feitiços, manter comportamento original
-            if (hasReiMago || hasMagoNegro) {
-                // Para feitiços que precisam de alvo
-                if (['feitico_cortes', 'feitico_troca', 'feitico_capitalista'].includes(spellId)) {
-                    showTargetSelection(spellId);
-                } else {
-                    // Usar feitiço sem alvo
-                    socket.emit('player_action', {
-                        game_id: gameId,
-                        action: 'cast_spell',
-                        params: {
-                            spell_id: spellId
-                        }
-                    });
-                }
-            } else {
-                // Usar feitiço normal da mão
-                socket.emit('player_action', {
-                    game_id: gameId,
-                    action: 'cast_spell',
-                    params: {
-                        spell_id: spellId
-                    }
-                });
-            }
+
+            socket.emit('player_action', {
+                game_id: gameId,
+                action: 'cast_spell',
+                params: { spell_id: spellId }
+            });
         };
         // | (Rituais)
         window.selectRitual = function(ritualId) {
@@ -5914,7 +5950,12 @@ body::before {
             if (isBeastCard(creature) && !(item.werewolf_only && creature.werewolf)) {
                 return 'Forma bestial não equipa itens';
             }
-            const occupied = (creature.equipped_items || []).find(e => itemSlot(e) === slot);
+            const occupied = (creature.equipped_items || []).find(e => {
+                if (itemSlot(e) !== slot) return false;
+                // Armadura com durabilidade zerada quebrou: o slot está livre.
+                const isArmor = e && (e.type === 'armor' || e.id === 'capacete_trevas');
+                return !(isArmor && Number(e.durability ?? e.max_durability ?? 1) <= 0);
+            });
             if (occupied) return `Slot ocupado: ${occupied.name || 'item'}`;
             return '';
         }
@@ -5996,8 +6037,8 @@ body::before {
             document.getElementById('equip-mode-indicator').style.display = 'none';
             
             // Remover destaque das criaturas
-            document.querySelectorAll('.base-slot.selected-for-equip').forEach(slot => {
-                slot.classList.remove('selected-for-equip');
+            document.querySelectorAll('.base-slot.selected-for-equip, .base-slot.creature-highlight').forEach(slot => {
+                slot.classList.remove('selected-for-equip', 'creature-highlight');
             });
         }
         window.cancelMoveMode = function() {

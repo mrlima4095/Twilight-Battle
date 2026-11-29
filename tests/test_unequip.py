@@ -106,3 +106,48 @@ def test_armadura_que_absorveu_dano_nao_pode_ser_desequipada():
     assert 'absorveu dano' in result['message']
     assert creature['equipped_items'] == [armor]
     assert armor not in g.player_data['bob']['hand']
+
+
+def test_armadura_quebra_e_libera_slot_quando_durabilidade_zera():
+    g = _game()
+    creature = _creature()
+    armor = _item('peitoral_ferro', 'a1')
+    protection = int(armor['protection'])
+    g.player_data['alice']['defense_bases'][0] = creature
+    g.player_data['alice']['hand'] = [armor]
+    assert g.equip_item_to_creature('alice', 'a1', 'c1')['success'] is True
+
+    depleted = g._damage_armor(creature, protection)
+
+    assert depleted == [armor['name']]
+    assert armor not in (creature.get('equipped_items') or [])
+
+    # O mesmo slot aceita uma armadura nova depois da quebra.
+    replacement = _item('peitoral_carvalho', 'a2')
+    g.player_data['alice']['hand'] = [replacement]
+    assert g.equip_item_to_creature('alice', 'a2', 'c1')['success'] is True
+    assert creature['equipped_items'] == [replacement]
+
+
+def test_armadura_quebrada_antiga_pode_ser_removida_sem_perder_vida():
+    g = _game()
+    creature = _creature()
+    armor = _item('peitoral_ferro', 'a1')
+    armor['durability'] = 0
+    armor['max_durability'] = int(armor['protection'])
+    armor['_applied_life'] = int(armor['protection'])
+    creature['life'] = 100  # proteção já foi consumida pelo dano absorvido
+    creature['equipped_items'] = [armor]
+    g.player_data['alice']['defense_bases'][0] = creature
+    g.player_data['alice']['hand'] = []
+
+    result = g.unequip_item_from_creature('alice', 'a1', 'c1')
+
+    assert result['success'] is True
+    assert creature['life'] == 100
+    assert armor in g.player_data['alice']['hand']
+
+    # Peça quebrada não volta a ocupar slot.
+    another = _creature('c2')
+    g.player_data['alice']['defense_bases'][1] = another
+    assert g.equip_item_to_creature('alice', 'a1', 'c2')['success'] is False

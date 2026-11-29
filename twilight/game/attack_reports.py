@@ -68,9 +68,9 @@ def capture_context(game, attacker, target):
         ):
             traps.append(_card_summary(card))
 
+    # A mão (hand) nunca entra no relatório: o usuário pediu para ver o CAMPO
+    # dos jogadores (bases de ataque/defesa), não as cartas na mão.
     return {
-        'attacker_hand': [_card_summary(c) for c in attacker_data.get('hand') or [] if c],
-        'target_hand': [_card_summary(c) for c in target_data.get('hand') or [] if c],
         'attacker_bases': [_card_summary(c) for c in attacker_data.get('attack_bases') or [] if c],
         'target_bases': [_card_summary(c) for c in target_data.get('defense_bases') or [] if c],
         'active_traps': traps,
@@ -234,9 +234,6 @@ def render_report_html(report, viewer, viewer_is_admin=False):
     is_attacker = viewer == report.get('attacker')
     is_target = viewer == report.get('target')
 
-    # Mãos são sempre privadas; só o dono da mão e admins podem ver.
-    show_attacker_hand = admin or is_attacker
-    show_target_hand = admin or is_target
     # Cartas em campo são públicas, mas a névoa esconde a identidade do adversário.
     show_attacker_bases = admin or not fog or is_attacker
     show_target_bases = admin or not fog or is_target
@@ -269,7 +266,6 @@ def render_report_html(report, viewer, viewer_is_admin=False):
     if result.get('player_killed'):
         statuses.append('💀 jogador derrotado')
 
-    hand_note = 'Conteúdo privado — só o dono da mão e admins.'
     trap_note = 'Identidade revelada só para quem armou e para admins.'
     fog_note = 'detalhes ocultos pela névoa'
 
@@ -292,16 +288,6 @@ def render_report_html(report, viewer, viewer_is_admin=False):
                 f'{" · ".join(_e(s) for s in statuses)}</div>'
                 if statuses else ''
             ),
-        )
-        + _section(
-            '🃏 Mão do atacante (antes)',
-            _list_items(context.get('attacker_hand'), show_attacker_hand, 'Mão vazia', 'conteúdo privado')
-            if show_attacker_hand else hand_note,
-        )
-        + _section(
-            '🃏 Mão do alvo (antes)',
-            _list_items(context.get('target_hand'), show_target_hand, 'Mão vazia', 'conteúdo privado')
-            if show_target_hand else hand_note,
         )
         + _section(
             '⚔️ Cartas de ataque',

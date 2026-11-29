@@ -156,6 +156,51 @@ def test_chat_is_draggable_overlay_again():
         assert 'transform: translate(-50%, -50%);' not in html
 
 
+def test_card_interactions_have_safe_fallbacks():
+    html = (ROOT / 'templates' / 'game' / 'game.html').read_text()
+
+    # Clique inválido no modo equipar encerra o modo (inclui carta de oponente).
+    assert html.count('cancelEquipMode();') >= 4
+    assert 'function hasMageForSpell()' in html
+    assert 'function ritualRequirement(cardId)' in html
+
+    # Fora do turno, clicar na carta abre os detalhes em modo somente leitura.
+    assert "showCardDetails(card, currentUsername, 'hand', index, false, true);" in html
+    assert 'function showCardDetails(card, ownerName, baseType, index, isOpponent, readOnly)' in html
+    assert 'const canUnequip = !readOnly && !isOpponent' in html
+
+    # Ações de feitiço/ritual dentro da ficha da carta.
+    assert "onclick=\"selectSpell('${cardKey}')\"" in html
+    assert "onclick=\"selectRitual('${cardKey}')\"" in html
+    assert 'window.selectSpell = function(spellId, needsTarget)' in html
+    assert "const targetSpells = ['feitico_cortes', 'feitico_troca', 'feitico_capitalista', 'feitico_cura'];" in html
+
+
+def test_armor_durability_labels_are_accurate():
+    html = (ROOT / 'templates' / 'game' / 'game.html').read_text()
+
+    # "Desgastada" apenas para dano parcial; zerada é quebrada e libera o slot.
+    assert "const broken = isArmor && hasDurability && durability <= 0;" in html
+    assert "const worn = isArmor && hasDurability && durability > 0 && durability < maxDurability;" in html
+    assert "(worn ? ' (desgastada)' : ' (quebrada)')" in html
+    assert 'const canUnequip = !readOnly && !isOpponent && (!isArmor || pristine || broken);' in html
+    assert 'const isArmor = e && (e.type === \'armor\' || e.id === \'capacete_trevas\');' in html
+
+
+def test_game_header_is_compact():
+    for name in ('game', 'spectate'):
+        html = (ROOT / 'templates' / 'game' / f'{name}.html').read_text()
+        assert 'padding: 6px 10px; margin-bottom: 8px;' in html
+        assert 'gap: 6px;' in html
+        assert 'padding: 4px 8px; border-radius: 999px; font-size: .74rem;' in html
+    game = (ROOT / 'templates' / 'game' / 'game.html').read_text()
+    assert 'min-height: 26px;' in game
+    assert 'min-height: 28px;' in game
+    spectate = (ROOT / 'templates' / 'game' / 'spectate.html').read_text()
+    assert 'padding: 2px 7px; border-radius: 999px;' in spectate
+    assert 'margin-left: auto; padding: 5px 10px;' in spectate
+
+
 def test_mobile_layout_reserves_space_and_compacts_cards():
     for name in ('game', 'spectate'):
         html = (ROOT / 'templates' / 'game' / f'{name}.html').read_text()

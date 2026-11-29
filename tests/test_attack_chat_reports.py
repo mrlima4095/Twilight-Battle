@@ -121,15 +121,24 @@ def test_attack_report_hides_private_and_fog_data_by_viewer():
     report = get_report(detail['report_id'], game.game_id)
     assert report is not None
 
+    # A mão literal nunca entra no relatório: só o campo (bases) é capturado.
+    context = report['context']
+    assert 'attacker_hand' not in context
+    assert 'target_hand' not in context
+    assert 'attacker_bases' in context and 'target_bases' in context
+
     alice_html = render_report_html(report, 'alice')
-    assert 'Carta Secreta Alice' in alice_html
+    # A mão nunca aparece, nem para o próprio dono: só o campo é exibido.
+    assert 'Carta Secreta Alice' not in alice_html
     assert 'Carta Secreta Bob' not in alice_html
+    assert 'Mão do' not in alice_html
     assert 'Atacante Visível' in alice_html
     assert 'Armadilha Espelho' not in alice_html
 
     bob_html = render_report_html(report, 'bob')
-    assert 'Carta Secreta Bob' in bob_html
+    assert 'Carta Secreta Bob' not in bob_html
     assert 'Carta Secreta Alice' not in bob_html
+    assert 'Mão do' not in bob_html
     assert 'Armadilha Espelho' in bob_html
     assert 'Atacante Visível' not in bob_html
 
@@ -139,11 +148,13 @@ def test_attack_report_hides_private_and_fog_data_by_viewer():
         'Armadilha Espelho', 'Carta Destruída', 'golpe secreto',
     ):
         assert secret not in spectator_html
-    assert 'Conteúdo privado' in spectator_html
+    assert 'Mão do' not in spectator_html
 
     admin_html = render_report_html(report, 'spectator', viewer_is_admin=True)
-    for secret in ('Carta Secreta Alice', 'Carta Secreta Bob', 'Armadilha Espelho'):
-        assert secret in admin_html
+    assert 'Carta Secreta Alice' not in admin_html
+    assert 'Carta Secreta Bob' not in admin_html
+    assert 'Mão do' not in admin_html
+    assert 'Armadilha Espelho' in admin_html
 
 
 def test_attack_report_endpoint_requires_room_membership(app, monkeypatch):

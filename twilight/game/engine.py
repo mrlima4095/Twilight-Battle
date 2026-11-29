@@ -211,12 +211,23 @@ class Game:
         except (TypeError, ValueError):
             return False
 
+    def _armor_is_broken(self, item):
+        """Armadura com durabilidade esgotada: quebrou e não ocupa mais slot."""
+        if not self._is_armor_item(item):
+            return False
+        self._init_armor_durability(item)
+        try:
+            return int(item.get('durability') or 0) <= 0
+        except (TypeError, ValueError):
+            return False
+
     def _damage_armor(self, card, amount):
-        """Registra o dano recebido na durabilidade das armaduras equipadas."""
+        """Gasta durabilidade; ao chegar a zero a armadura quebra e sai do slot."""
         if not card or amount <= 0:
             return []
         depleted = []
-        for item in card.get('equipped_items') or []:
+        equipped = card.get('equipped_items') or []
+        for item in list(equipped):
             if amount <= 0:
                 break
             if not self._is_armor_item(item):
@@ -227,12 +238,18 @@ class Game:
             except (TypeError, ValueError):
                 current = 0
             if current <= 0:
+                # Dado antigo: armadura já zerada que ainda ocupava o slot.
+                equipped.remove(item)
+                depleted.append(item.get('name', 'Armadura'))
                 continue
             spent = min(current, amount)
             item['durability'] = current - spent
             amount -= spent
-            if item['durability'] == 0:
+            if item['durability'] <= 0:
+                equipped.remove(item)
                 depleted.append(item.get('name', 'Armadura'))
+        if not equipped:
+            card.pop('equipped_items', None)
         return depleted
 
     def _cancel_phoenix_eggs(self, phoenix_instance_id):
@@ -2262,7 +2279,9 @@ class Game:
         
         if item_card.get('type') not in ['weapon', 'armor'] and item_card.get('id') not in ['lamina_almas', 'blade_vampires', 'blade_dragons', 'capacete_trevas']:
             return {'success': False, 'message': f'Esta carta ({item_card.get("type")}) não é um item equipável'}
-        
+        if self._armor_is_broken(item_card):
+            return {'success': False, 'message': 'Esta armadura quebrou e não pode ser equipada'}
+
         # Encontrar criatura alvo
         target_creature = None
         creature_location = None
@@ -2315,6 +2334,12 @@ class Game:
 
         if 'equipped_items' not in target_creature:
             target_creature['equipped_items'] = []
+
+        # Armaduras quebradas de partidas antigas não devem bloquear o slot.
+        target_creature['equipped_items'] = [
+            eq for eq in target_creature['equipped_items']
+            if not self._armor_is_broken(eq)
+        ]
 
         # Um item por slot (arma, capacete, peitoral, calças e botas).
         item_slot = self._item_slot(item_card)
@@ -2427,7 +2452,8 @@ class Game:
         if not item:
             return {'success': False, 'message': 'Item não está equipado nesta criatura'}
 
-        if self._is_armor_item(item) and not self._armor_is_pristine(item):
+        armor_broken = self._armor_is_broken(item)
+        if self._is_armor_item(item) and not self._armor_is_pristine(item) and not armor_broken:
             return {
                 'success': False,
                 'message': (
@@ -2458,7 +2484,8 @@ class Game:
                 item.get('_applied_charge_bonus', item.get('attack_bonus', 0)) or 0
             )
 
-        life_bonus = int(
+        # Armadura quebrada já teve a proteção consumida pelo dano absorvido.
+        life_bonus = 0 if armor_broken else int(
             item.get('_applied_life',
                      int(item.get('protection') or 0) + int(item.get('life') or 0)) or 0
         )
