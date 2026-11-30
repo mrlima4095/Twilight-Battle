@@ -689,12 +689,15 @@ def api_admin_modify_hand(admin_username, game_id, target_username):
 @admin_required
 def api_admin_modify_field(admin_username, game_id, target_username):
     """Modifica o campo (adiciona/remove cartas em ataque/defesa)"""
-    data = request.json
+    data = request.get_json(silent=True) or {}
     position_type = data.get('position_type')  # 'attack' ou 'defense'
     position_index = data.get('position_index')
     card_id = data.get('card_id')
     action = data.get('action')  # 'set', 'remove'
-    
+
+    if isinstance(position_index, bool) or not isinstance(position_index, int):
+        return jsonify({'success': False, 'message': 'Posição inválida'}), 400
+
     if game_id not in games:
         return jsonify({'success': False, 'message': 'Jogo não encontrado'}), 404
     
@@ -704,7 +707,10 @@ def api_admin_modify_field(admin_username, game_id, target_username):
         return jsonify({'success': False, 'message': 'Jogador não encontrado'}), 404
     
     player = game.player_data[target_username]
-    
+
+    # Sempre definida: remover um slot vazio também é uma operação válida.
+    message = f'Posição {position_index} de {position_type} já estava vazia'
+
     if action == 'remove':
         if position_type == 'attack' and 0 <= position_index < len(player['attack_bases']):
             card = player['attack_bases'][position_index]
