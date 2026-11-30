@@ -1336,7 +1336,6 @@ body::before {
       <button class="action-btn" id="prophet-curse-btn" type="button" style="background:linear-gradient(45deg,#800080,#4b0082);color:white">🔮 Profetizar</button>
       <button class="action-btn fenix" id="toggle-time-btn" type="button" style="background:linear-gradient(45deg,#ff4444,#ff6600);color:white;display:none">🔥 Mudar Ciclo</button>
       <button class="action-btn centaur" id="call-centaurs-btn" type="button">🐎 Chamar Centauros</button>
-      <button class="action-btn equip" id="equip-mode-btn" type="button">🔰 Modo Equipar</button>
       <button class="action-btn" id="end-turn-btn" type="button">⏰ Finalizar turno</button>
       <button class="action-btn" id="oracle-btn" type="button" style="display:none">👁️ Oráculo</button>
     </div>
@@ -3003,7 +3002,6 @@ body::before {
             let hasCentaur = false;
             let hasMage = hasSpellInHand();
             let hasRitual = hasRitualInHand();
-            let hasEquippable = hasEquippableItems();
             
             if (gameState && gameState.players[currentUsername]) {
                 const playerData = gameState.players[currentUsername];
@@ -3042,16 +3040,6 @@ body::before {
                 if (btn.id === 'prophet-curse-btn') {
                     // Só mostrar se for turno do jogador E ele tiver um profeta em campo
                     if (isMyTurn && hasProphet) {
-                        btn.style.display = 'inline-block';
-                        btn.disabled = false;
-                    } else {
-                        btn.style.display = 'none';
-                        btn.disabled = true;
-                    }
-                }
-                else if (btn.id === 'equip-mode-btn') {
-                    // Só mostrar se for turno do jogador E ele tiver itens equipáveis na mão
-                    if (isMyTurn && hasEquippable) {
                         btn.style.display = 'inline-block';
                         btn.disabled = false;
                     } else {
@@ -3273,6 +3261,8 @@ body::before {
                 return div;
             }
             
+            const meData = gameState.players[currentUsername] || {};
+            const jaAtacou = !!meData.attacked_this_turn;
             div.innerHTML = `
                 <div class="opponent-header">
                     <span class="opponent-name">${escapeHtml(playerData.name)}</span>
@@ -3290,8 +3280,9 @@ body::before {
                     <small>🛡️ Defesa</small>
                     <div class="bases-row" id="opp-defense-${playerId}"></div>
                 </div>
-                <button class="action-btn" onclick="selectTarget('${playerId}')" 
-                        ${gameState.current_turn !== currentUsername ? 'disabled' : ''}>
+                <button class="action-btn" onclick="selectTarget('${playerId}')"
+                        title="${jaAtacou ? 'Você já atacou neste turno' : 'Atacar neste turno'}"
+                        ${gameState.current_turn !== currentUsername || jaAtacou ? 'disabled' : ''}>
                     ⚔️ Atacar
                 </button>
             `;
@@ -3430,7 +3421,7 @@ body::before {
                         cardElement.onclick = () => selectCard(card, index);
                     }
                     cardElement.oncontextmenu = (evt) => showHandCardMenu(evt, card, index);
-                    if (card.type === 'creature' || card.type === 'trap') {
+                    if (card.type === 'creature' || card.type === 'trap' || isEquippableCard(card)) {
                         makeHandCardDraggable(cardElement, card, index);
                     }
                     handCards.appendChild(cardElement);
@@ -4117,9 +4108,12 @@ body::before {
                     icon: '⚔️', label: `Atacar ${ownerName || 'jogador'}`,
                     disabled: !gameState
                         || gameState.current_turn !== currentUsername
-                        || !!gameState.players?.[playerId]?.dead,
-                    hint: gameState && gameState.current_turn !== currentUsername
-                        ? 'Só no seu turno' : '',
+                        || !!gameState.players?.[playerId]?.dead
+                        || !!gameState.players?.[currentUsername]?.attacked_this_turn,
+                    hint: !gameState || gameState.current_turn !== currentUsername
+                        ? 'Só no seu turno'
+                        : (gameState.players?.[currentUsername]?.attacked_this_turn
+                            ? 'Você já atacou neste turno' : ''),
                     run: () => selectTarget(playerId),
                 },
             ];
@@ -4649,6 +4643,13 @@ body::before {
                 return;
             }
             
+            // Ataque já usado no turno: nem abre o modal de confirmação.
+            const meData = gameState.players[currentUsername] || {};
+            if (meData.attacked_this_turn) {
+                showActionToast('Você já atacou neste turno', 'info');
+                return;
+            }
+
             const targetData = gameState.players[targetUsername];
             
             // Verificar se o alvo já está morto
@@ -4922,63 +4923,6 @@ body::before {
             
             return false;
         }
-        function hasEquippableItems() {
-            if (!gameState || !gameState.players[currentUsername]) {
-                console.log('hasEquippableItems: gameState ou player não disponível');
-                return false;
-            }
-            
-            const playerData = gameState.players[currentUsername];
-            
-            console.log('Verificando itens equipáveis na mão de', currentUsername);
-            console.log('Mão atual:', playerData.hand.map(c => c?.name));
-            
-            // Lista de tipos e IDs de cartas que são equipáveis
-            for (let card of playerData.hand) {
-                if (!card) continue;
-                
-                // Log para debug
-                console.log(`Analisando carta: ${card.name} (ID: ${card.id}, Tipo: ${card.type})`);
-                
-                // Verificar por tipo
-                if (card.type === 'weapon') {
-                    console.log(`✅ Item equipável encontrado: ${card.name} (weapon)`);
-                    return true;
-                }
-                
-                if (card.type === 'armor') {
-                    console.log(`✅ Item equipável encontrado: ${card.name} (armor)`);
-                    return true;
-                }
-                
-                // Verificar por IDs específicos de itens
-                const equippableIds = [
-                    'lamina_almas', 
-                    'blade_vampires', 
-                    'blade_dragons', 
-                    'capacete_trevas'
-                ];
-                
-                if (equippableIds.includes(card.id)) {
-                    console.log(`✅ Item equipável encontrado: ${card.name} (ID especial)`);
-                    return true;
-                }
-                
-                // Verificar por nome (fallback para cartas que podem não ter tipo definido)
-                const itemKeywords = ['espada', 'lâmina', 'blade', 'capacete', 'armadura', 'armor', 'weapon'];
-                const cardName = card.name.toLowerCase();
-                for (let keyword of itemKeywords) {
-                    if (cardName.includes(keyword)) {
-                        console.log(`✅ Item equipável encontrado por palavra-chave: ${card.name} (contém "${keyword}")`);
-                        return true;
-                    }
-                }
-            }
-            
-            console.log('❌ Nenhum item equipável encontrado na mão');
-            return false;
-        }
-
         function selectCard(card, index, sourceEl) {
             if (gameState.current_turn !== currentUsername) {
                 // Fora do turno o clique serve para inspecionar a carta, não para jogá-la.
@@ -5748,63 +5692,6 @@ body::before {
         // UI Event Listeners
         // | (Pegar carta)
         document.getElementById('draw-btn').addEventListener('click', drawCard);
-        // | (Entrar ou sair do modo de equipar)
-        document.getElementById('equip-mode-btn').addEventListener('click', function() {
-            if (gameState.current_turn !== currentUsername) {
-                Swal.fire({
-                    icon: 'error',
-                    title: 'Não é seu turno!',
-                    background: '#1a1a2e',
-                    color: '#fff',
-                    confirmButtonColor: '#ffd700'
-                });
-                return;
-            }
-            
-            // Primeiro, selecionar um item da mão
-            const playerData = gameState.players[currentUsername];
-            const equipItems = playerData.hand.filter(c => c.type === 'weapon' || c.type === 'armor');
-            
-            if (equipItems.length === 0) {
-                Swal.fire({
-                    icon: 'info',
-                    title: 'Sem itens',
-                    text: 'Você não tem itens equipáveis na mão',
-                    background: '#1a1a2e',
-                    color: '#fff',
-                    confirmButtonColor: '#ffd700'
-                });
-                return;
-            }
-            
-            let itemsHtml = '<div style="max-height: 400px; overflow-y: auto;">';
-            equipItems.forEach(item => {
-                itemsHtml += `
-                    <div onclick="selectItemForEquip('${item.instance_id}')" 
-                        style="padding: 15px; margin: 10px 0; background: rgba(76, 175, 80, 0.2); border: 2px solid #4CAF50; border-radius: 10px; cursor: pointer; transition: all 0.3s;"
-                        onmouseover="this.style.background='rgba(76, 175, 80, 0.4)'" 
-                        onmouseout="this.style.background='rgba(76, 175, 80, 0.2)'">
-                        <strong style="color: #4CAF50;">${item.name}</strong><br>
-                        <span style="color: #fff;">${item.description}</span><br>
-                        ${item.attack ? `<span style="color: #ffd700;">⚔️ Ataque: ${item.attack}</span>` : ''}
-                        ${item.protection ? `<span style="color: #ffd700;">🛡️ Proteção: ${item.protection}</span>` : ''}
-                    </div>
-                `;
-            });
-            itemsHtml += '</div>';
-            
-            Swal.fire({
-                title: '🔰 Selecione um item para equipar',
-                html: itemsHtml,
-                showCancelButton: true,
-                cancelButtonText: 'Cancelar',
-                background: '#1a1a2e',
-                color: '#fff',
-                confirmButtonColor: '#ffd700',
-                showConfirmButton: false,
-                width: 'min(600px, calc(100vw - 24px))'
-            });
-        });
         // | (Anunciar uma profecia)
         document.getElementById('prophet-curse-btn').addEventListener('click', function() {
             if (gameState.current_turn !== currentUsername) {

@@ -261,6 +261,29 @@ def test_equipar_por_arraste_e_saida_do_modo():
     assert 'Arraste um item da mão até uma criatura' in html
 
 
+def test_ataque_ja_usado_nao_abre_modal_e_sem_botao_de_equipar():
+    html = (ROOT / 'templates' / 'game' / 'game.html').read_text()
+    handlers_py = (ROOT / 'twilight' / 'sockets' / 'handlers.py').read_text()
+
+    # O botão "Modo Equipar" saiu; o clique no item já entra no modo.
+    assert 'id="equip-mode-btn"' not in html
+    assert "document.getElementById('equip-mode-btn')" not in html
+    assert "card.type === 'trap' || isEquippableCard(card)" in html
+    assert "cardElement.onclick = () => selectEquippableFromHand(card, index);" in html
+
+    # Ataque repetido nem chega ao modal de confirmação.
+    assert 'Ataque já usado no turno: nem abre o modal de confirmação.' in html
+    select_target = html.split('function selectTarget(targetUsername) {', 1)[1]
+    select_target = select_target.split('const targetData', 1)[0]
+    guard = select_target.split('// Ataque já usado no turno', 1)[1]
+    assert 'if (meData.attacked_this_turn) {' in guard
+    assert "showActionToast('Você já atacou neste turno', 'info');" in guard
+    assert 'Swal.fire(' not in guard
+    assert "gameState.current_turn !== currentUsername || jaAtacou ? 'disabled' : ''" in html
+    assert 'Você já atacou neste turno' in html
+    assert "player_info['attacked_this_turn']" in handlers_py
+
+
 def test_repeated_play_and_draw_errors_are_toasts():
     html = (ROOT / 'templates' / 'game' / 'game.html').read_text()
     assert 'function showActionToast(message, icon)' in html

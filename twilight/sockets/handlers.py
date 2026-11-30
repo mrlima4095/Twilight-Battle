@@ -380,6 +380,9 @@ def handle_get_game_state(data):
                 player_info['equipment'] = player_data['equipment']
                 player_info['talismans'] = player_data['talismans']
                 player_info['inventory'] = player_data.get('inventory', [])
+                player_info['attacked_this_turn'] = bool(
+                    player_data.get('attacked_this_turn', False)
+                )
             
             state['players'][uname] = player_info
     
