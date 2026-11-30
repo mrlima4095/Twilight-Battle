@@ -3930,14 +3930,12 @@ body::before {
             return '🃏';
         }
 
-        // Amostra de arte vetorial: cartas fora desta lista continuam com o emoji.
-        const CARD_ART_IDS = new Set([
-            'elfo', 'dragao', 'fenix', 'katana', 'capacete_sentinela', 'talisma_imortalidade'
-        ]);
+        // Toda carta tenta a arte pelo id. Se o JPEG ainda não existir,
+        // o.onerror mostra o emoji; névoa e "???" nunca revelam arte.
         function getCardArtHtml(card) {
             const emoji = getCardEmoji(card);
             const id = ((card && card.id) || '').toLowerCase();
-            if (!card || card.fog || card.name === '???' || !CARD_ART_IDS.has(id)) {
+            if (!card || !id || card.fog || card.name === '???') {
                 return `<span class="card-art-fallback">${emoji}</span>`;
             }
             return `<img class="card-art" src="/static/cards/${id}.jpg" alt="" loading="lazy" `

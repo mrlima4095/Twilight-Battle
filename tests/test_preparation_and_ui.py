@@ -493,23 +493,24 @@ def test_cartas_tem_arte_jpg_com_fallback_para_emoji():
     spectate = (ROOT / 'templates' / 'game' / 'spectate.html').read_text()
     sw = (ROOT / 'static' / 'sw.js').read_text()
 
-    assert 'const CARD_ART_IDS = new Set([' in game
     assert "function getCardArtHtml(card)" in game
     assert '<div class="slot-emoji">${art}</div>' in game
     assert '<div class="card-emoji">${art}</div>' in game
-    assert "const SPECTATOR_CARD_ART_IDS = new Set([" in spectate
     assert "function getSpectatorArtHtml(card)" in spectate
     assert '<div class="slot-emoji">${art}</div>' in spectate
     assert 'const icon = getSpectatorArtHtml(card);' in spectate
 
-    # O espectador nunca revela arte de carta ainda coberta pela névoa.
-    assert "card.name === '???' || !SPECTATOR_CARD_ART_IDS.has(id)" in spectate
+    # Sem lista fixa: qualquer carta com JPEG disponível já renderiza arte.
+    assert 'CARD_ART_IDS' not in game
+    assert 'SPECTATOR_CARD_ART_IDS' not in spectate
+    assert 'if (!card || !id || card.fog || card.name === \'???\')' in game
+    assert 'if (!card || !id || card.fog || card.name === \'???\')' in spectate
+    assert 'this.nextElementSibling.hidden=false' in game
+    assert 'this.nextElementSibling.hidden=false' in spectate
 
     assert 'src="/static/cards/${id}.jpg"' in game
     assert 'src="/static/cards/${id}.jpg"' in spectate
     for card_id in card_ids:
-        assert f"'{card_id}'" in game
-        assert f"'{card_id}'" in spectate
         assert f"'/static/cards/{card_id}.jpg'" in sw
 
 

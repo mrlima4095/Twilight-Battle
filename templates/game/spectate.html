@@ -897,13 +897,11 @@ body { padding: 0; }
             return '🃏';
         }
 
-        const SPECTATOR_CARD_ART_IDS = new Set([
-            'elfo', 'dragao', 'fenix', 'katana', 'capacete_sentinela', 'talisma_imortalidade'
-        ]);
+        // Mesma regra do jogo: arte por id, fallback por emoji e nada de arte em névoa.
         function getSpectatorArtHtml(card) {
             const emoji = getSpectatorCardEmoji(card);
             const id = ((card && card.id) || '').toLowerCase();
-            if (!card || card.fog || card.name === '???' || !SPECTATOR_CARD_ART_IDS.has(id)) {
+            if (!card || !id || card.fog || card.name === '???') {
                 return `<span class="card-art-fallback">${emoji}</span>`;
             }
             return `<img class="card-art" src="/static/cards/${id}.jpg" alt="" loading="lazy" `
