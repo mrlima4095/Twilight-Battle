@@ -838,11 +838,15 @@ class Game:
         # Para espectadores e oponentes
         display = None
         if card.get('is_disguised') and card.get('disguise'):
-            # Retornar o disfarce (parece uma criatura normal)
+            # O oponente ou espectador vê só a carta disfarçada: nenhum
+            # marcador pode delatar que aquela criatura é uma armadilha.
             disguise = card['disguise'].copy()
             disguise['instance_id'] = card['instance_id']
-            disguise['is_disguised'] = True
-            disguise['is_trap'] = False  # Esconder que é armadilha
+            for key in (
+                'is_disguised', 'is_disguised_trap', 'is_trap',
+                'original_trap_id', 'original_trap_name', 'disguise',
+            ):
+                disguise.pop(key, None)
             display = disguise
         else:
             display = card.copy() if isinstance(card, dict) else card

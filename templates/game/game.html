@@ -3506,7 +3506,7 @@ body::before {
                         ${stats ? `<br>${stats}` : ''}
                         ${statusText.length ? `<br>${statusText.join(' · ')}` : ''}
                         ${card.id === 'medusa' ? `<br>🐍 Petrificar: ${card.medusa_petrify_uses != null ? card.medusa_petrify_uses : 2}/2 usos` : ''}
-                        ${card.type === 'trap' || card.is_disguised ? '<br>⚠️ Armadilha?' : ''}
+                        ${card.type === 'trap' || card.is_trap ? '<br>⚠️ Armadilha?' : ''}
                         ${card.blocked ? '<br>🚫 Bloqueado' : ''}
                     </div>
                 `;
@@ -3918,7 +3918,7 @@ body::before {
             if (/super centauro/.test(key)) return '🏇';
 
             // tipos genéricos
-            if (card.type === 'trap' || card.is_disguised) return '🕳️';
+            if (card.type === 'trap' || card.is_trap) return '🕳️';
             if (card.type === 'weapon' || /espada|blade|l[aâ]mina|sword/.test(key)) return '⚔️';
             if (card.type === 'armor' || /capacete|armadura|helmet|boots|botas/.test(key)) return '🛡️';
             if (card.type === 'spell' || /feiti[cç]o|spell|cura/.test(key)) return '✨';
@@ -4321,9 +4321,8 @@ body::before {
             if (card.werewolf) flags.push('🐺 Licantropo');
             if (isBeastCard(card)) flags.push('🐾 Forma bestial: não equipa itens');
             if (card.blocked) flags.push('🚫 Bloqueado');
-            if (card.fog || card.is_disguised || card.is_disguised_trap || card.is_trap) {
-                flags.push('⚠️ Identidade oculta');
-            }
+            if (card.fog) flags.push('⚠️ Identidade oculta');
+            if (card.type === 'trap' || card.is_trap) flags.push('🕳️ Armadilha');
             if (card.petrified) flags.push('🪨 Petrificada: não pode atacar no próximo turno');
             const burnEffect = (card.effects || []).find(
                 e => e && e.type === 'burn' && (e.turns_remaining || 0) > 0

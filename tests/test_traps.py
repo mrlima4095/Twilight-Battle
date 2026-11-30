@@ -58,3 +58,43 @@ def test_armadilha_171_rouba_carta_sem_reduzir_slots_de_ataque():
 
     assert strongest in g.player_data['bob']['hand']
     assert strongest not in g.player_data['alice']['attack_bases']
+
+
+def test_carta_disfarcada_nao_vaza_marcadores_de_armadilha():
+    g = _game()
+    trap = _trap()
+    trap.update({
+        'type': 'creature',
+        'is_disguised': True,
+        'disguise': {
+            'instance_id': 'trap1',
+            'id': 'elfo',
+            'name': 'Elfo',
+            'type': 'creature',
+            'life': 300,
+            'attack': 50,
+            'is_disguised_trap': True,
+            'original_trap_id': 'armadilha_171',
+            'original_trap_name': 'Armadilha 171',
+        },
+    })
+    g.player_data['bob']['defense_bases'][0] = trap
+
+    # O dono continua vendo que aquilo é uma armadilha.
+    dono = g.get_card_for_player(trap, 'bob', 'bob')
+    assert dono['type'] == 'trap'
+    assert dono['is_trap'] is True
+    assert 'is_disguised' not in dono
+    assert 'disguise' not in dono
+
+    # Oponente e espectador veem só a criatura disfarçada, sem pistas.
+    for viewer in ('alice', 'spectador'):
+        vista = g.get_card_for_player(trap, viewer, 'bob')
+        assert vista['id'] == 'elfo'
+        assert vista['name'] == 'Elfo'
+        assert vista['type'] == 'creature'
+        for key in (
+            'is_disguised', 'is_disguised_trap', 'is_trap',
+            'original_trap_id', 'original_trap_name', 'disguise',
+        ):
+            assert key not in vista, (viewer, key)

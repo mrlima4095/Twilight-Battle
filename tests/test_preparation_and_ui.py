@@ -162,6 +162,22 @@ def test_spectator_cards_show_real_art_or_emoji_instead_of_person():
     assert 'friendlyType(card.type)' in html
 
 
+def test_armadilha_disfarcada_nao_aparece_como_armadilha_na_ui():
+    game = (ROOT / 'templates' / 'game' / 'game.html').read_text()
+    spectate = (ROOT / 'templates' / 'game' / 'spectate.html').read_text()
+
+    # Esses marcadores são internos: usá-los na UI delata a armadilha.
+    assert 'card.is_disguised' not in game
+    assert 'card.is_disguised_trap' not in game
+    assert 'card.is_disguised' not in spectate
+    assert 'card.is_disguised_trap' not in spectate
+
+    # Só o dono recebe type='trap'/is_trap; o oponente vê a criatura normal.
+    assert game.count("card.type === 'trap' || card.is_trap") >= 3
+    assert "flags.push('🕳️ Armadilha');" in game
+    assert "flags.push('⚠️ Identidade oculta');" in game
+
+
 def test_chat_is_draggable_overlay_again():
     for name in ('game', 'spectate'):
         html = (ROOT / 'templates' / 'game' / f'{name}.html').read_text()
