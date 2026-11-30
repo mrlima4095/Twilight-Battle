@@ -2599,6 +2599,7 @@ body::before {
                 || /slot de .* já está ocupado/i.test(message)
                 || /item sem slot de equipamento/i.test(message)
                 || /não pode ser equipada em/i.test(message)
+                || /não equipa itens|forma bestial/i.test(message)
                 || /carta não encontrada na mão/i.test(message)
             );
         }
@@ -4506,16 +4507,9 @@ body::before {
                 if (card && card.type === 'creature') {
                     const restriction = equipRestriction(selectedItemForEquip, card);
                     if (restriction) {
-                        // Alvo inválido: encerra o modo equipar junto com o aviso.
+                        // Alvo inválido: encerra o modo equipar, mas avisa sem modal.
                         cancelEquipMode();
-                        Swal.fire({
-                            icon: 'error',
-                            title: 'Não dá para equipar',
-                            text: restriction,
-                            background: '#1a1a2e',
-                            color: '#fff',
-                            confirmButtonColor: '#ffd700'
-                        });
+                        showEquipRestrictionToast(restriction);
                         return;
                     }
                     // Confirmar equipamento
@@ -6403,6 +6397,10 @@ body::before {
             return null;
         }
 
+        function showEquipRestrictionToast(restriction) {
+            showActionToast(`Não dá para equipar: ${restriction || 'alvo inválido'}`, 'error');
+        }
+
         function equipRestriction(item, creature) {
             if (!item || !creature) return 'Item ou criatura inválida';
             const slot = itemSlot(item);
@@ -6433,14 +6431,7 @@ body::before {
             const restriction = equipRestriction(itemCard, creatureCard);
             if (restriction) {
                 cancelEquipMode();
-                Swal.fire({
-                    icon: 'error',
-                    title: 'Não dá para equipar',
-                    text: restriction,
-                    background: '#1a1a2e',
-                    color: '#fff',
-                    confirmButtonColor: '#ffd700'
-                });
+                showEquipRestrictionToast(restriction);
                 return;
             }
 

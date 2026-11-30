@@ -242,6 +242,13 @@ def test_equipar_por_arraste_e_saida_do_modo():
     assert 'equipDraggedItemToCreature(state.card, target);' in html
     assert "action: 'equip_item'" in html
 
+    # Restrição de equipamento (ex.: forma bestial) é toast, não modal.
+    assert 'function showEquipRestrictionToast(restriction)' in html
+    assert "showActionToast(`Não dá para equipar: ${restriction" in html
+    assert html.count('showEquipRestrictionToast(restriction);') >= 2
+    assert "title: 'Não dá para equipar'" not in html
+    assert '/não equipa itens|forma bestial/i.test(message)' in html
+
     # ESC e finalizar turno saem do modo equipar.
     assert 'Modo equipar: ESC cancela a seleção' in html
     assert html.index('Modo equipar: ESC cancela') < html.index('Nada aberto: ESC finaliza')
