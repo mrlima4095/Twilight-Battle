@@ -3572,6 +3572,74 @@ body::before {
         let handDragState = null;
         let baseDragState = null;
 
+        function clearBaseDragHighlights() {
+            document.querySelectorAll('#player-area .base-slot.drag-over, #player-area .base-slot.invalid')
+                .forEach(s => s.classList.remove('drag-over', 'invalid'));
+        }
+
+        function finishBaseDrag(e, allowDrop) {
+            const state = baseDragState;
+            if (!state) return;
+            if (e && e.pointerId !== undefined && e.pointerId !== state.pointerId) return;
+            baseDragState = null;
+            if (state.ghost) state.ghost.remove();
+            state.slot.classList.remove('is-dragging-base');
+            clearBaseDragHighlights();
+            try { state.slot.releasePointerCapture(state.pointerId); } catch (err) {}
+            if (state.moved) {
+                state.slot.dataset.dragSuppressClick = '1';
+                setTimeout(() => { delete state.slot.dataset.dragSuppressClick; }, 350);
+            }
+            if (allowDrop && state.moved && state.target && document.contains(state.target)) {
+                swapCardsByDrag(
+                    { type: state.sourceType, index: state.sourceIndex },
+                    { type: state.target.dataset.type, index: Number(state.target.dataset.index) }
+                );
+            }
+        }
+
+        function cancelBaseDrag() { finishBaseDrag(null, false); }
+
+        function finishHandDrag(e, allowDrop) {
+            const state = handDragState;
+            if (!state) return;
+            if (e && e.pointerId !== undefined && e.pointerId !== state.pointerId) return;
+            handDragState = null;
+            if (state.ghost) state.ghost.remove();
+            state.element.classList.remove('is-dragging-card');
+            if (state.target) state.target.classList.remove('drag-over', 'invalid');
+            try { state.element.releasePointerCapture(state.pointerId); } catch (err) {}
+            if (state.moved) {
+                state.element.dataset.dragSuppressClick = '1';
+                setTimeout(() => { delete state.element.dataset.dragSuppressClick; }, 350);
+            }
+            const slot = allowDrop && state.moved && state.target && document.contains(state.target)
+                ? state.target : null;
+            if (slot && canDropCardOnBase(state.card, slot.dataset.type)) {
+                playDraggedCardToBase(state.card, slot.dataset.type, Number(slot.dataset.index), state.handIndex);
+            }
+        }
+
+        function cancelHandDrag() { finishHandDrag(null, false); }
+
+        function cancelAllDrags() { cancelBaseDrag(); cancelHandDrag(); }
+
+        // Se o ponteiro sai da janela, perde a captura ou a aba vira segundo plano,
+        // a carta fantasma precisa desaparecer mesmo sem pointerup no elemento.
+        window.addEventListener('pointerup', (e) => { finishBaseDrag(e, true); finishHandDrag(e, true); });
+        window.addEventListener('pointercancel', (e) => { finishBaseDrag(e, false); finishHandDrag(e, false); });
+        window.addEventListener('lostpointercapture', (e) => {
+            finishBaseDrag(e, false);
+            finishHandDrag(e, false);
+        }, true);
+        window.addEventListener('pointerout', (e) => {
+            if (e.pointerType === 'mouse' && !e.relatedTarget) cancelAllDrags();
+        });
+        window.addEventListener('blur', cancelAllDrags);
+        document.addEventListener('visibilitychange', () => {
+            if (document.hidden) cancelAllDrags();
+        });
+
         function makeBaseSlotDraggable(slot, card, baseType, baseIndex) {
             slot.classList.add('draggable-base');
 
@@ -3586,6 +3654,8 @@ body::before {
 
             slot.addEventListener('pointerdown', function(e) {
                 if (e.pointerType === 'mouse' && e.button !== 0) return;
+                if (e.isPrimary === false) return;
+                cancelAllDrags();
                 if (equipMode || selectedCard || actionMode === 'play') return;
                 if (!gameState || gameState.current_turn !== currentUsername) return;
                 const rect = slot.getBoundingClientRect();
@@ -3636,31 +3706,8 @@ body::before {
                 if (target) target.classList.add('drag-over');
             });
 
-            function finishDrag(e, allowDrop) {
-                const state = baseDragState;
-                if (!state || state.pointerId !== e.pointerId || state.slot !== slot) return;
-                baseDragState = null;
-                if (state.ghost) state.ghost.remove();
-                slot.classList.remove('is-dragging-base');
-                document.querySelectorAll('#player-area .base-slot.drag-over').forEach(s => {
-                    s.classList.remove('drag-over');
-                });
-                try { slot.releasePointerCapture(e.pointerId); } catch (err) {}
-
-                if (state.moved) {
-                    slot.dataset.dragSuppressClick = '1';
-                    setTimeout(() => { delete slot.dataset.dragSuppressClick; }, 350);
-                }
-                if (allowDrop && state.moved && state.target) {
-                    swapCardsByDrag(
-                        { type: state.sourceType, index: state.sourceIndex },
-                        { type: state.target.dataset.type, index: Number(state.target.dataset.index) }
-                    );
-                }
-            }
-
-            slot.addEventListener('pointerup', (e) => finishDrag(e, true));
-            slot.addEventListener('pointercancel', (e) => finishDrag(e, false));
+            slot.addEventListener('pointerup', (e) => finishBaseDrag(e, true));
+            slot.addEventListener('pointercancel', (e) => finishBaseDrag(e, false));
         }
 
         function swapCardsByDrag(source, target) {
@@ -3701,6 +3748,8 @@ body::before {
 
             element.addEventListener('pointerdown', function(e) {
                 if (e.pointerType === 'mouse' && e.button !== 0) return;
+                if (e.isPrimary === false) return;
+                cancelAllDrags();
                 if (!gameState || gameState.current_turn !== currentUsername) return;
                 const rect = element.getBoundingClientRect();
                 handDragState = {
@@ -3755,29 +3804,8 @@ body::before {
                 }
             });
 
-            function finishDrag(e, allowDrop) {
-                const state = handDragState;
-                if (!state || state.pointerId !== e.pointerId || state.element !== element) return;
-                handDragState = null;
-                if (state.ghost) state.ghost.remove();
-                element.classList.remove('is-dragging-card');
-                if (state.target) state.target.classList.remove('drag-over', 'invalid');
-                try { element.releasePointerCapture(e.pointerId); } catch (err) {}
-
-                if (state.moved) {
-                    element.dataset.dragSuppressClick = '1';
-                    setTimeout(() => { delete element.dataset.dragSuppressClick; }, 350);
-                }
-                const slot = allowDrop && state.moved ? state.target : null;
-                if (slot && canDropCardOnBase(state.card, slot.dataset.type)) {
-                    playDraggedCardToBase(
-                        state.card, slot.dataset.type, Number(slot.dataset.index), state.handIndex
-                    );
-                }
-            }
-
-            element.addEventListener('pointerup', (e) => finishDrag(e, true));
-            element.addEventListener('pointercancel', (e) => finishDrag(e, false));
+            element.addEventListener('pointerup', (e) => finishHandDrag(e, true));
+            element.addEventListener('pointercancel', (e) => finishHandDrag(e, false));
         }
 
         function playDraggedCardToBase(card, baseType, index, handIndex) {

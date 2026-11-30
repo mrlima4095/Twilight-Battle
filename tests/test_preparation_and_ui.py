@@ -214,6 +214,19 @@ def test_card_interactions_have_safe_fallbacks():
     assert 'evt.stopImmediatePropagation();' in html
 
 
+def test_arraste_limpa_fantasma_quando_ponteiro_sai():
+    html = (ROOT / 'templates' / 'game' / 'game.html').read_text()
+    assert 'function cancelAllDrags()' in html
+    assert "window.addEventListener('pointerup'" in html
+    assert "window.addEventListener('pointercancel'" in html
+    assert "window.addEventListener('lostpointercapture'" in html
+    assert "window.addEventListener('pointerout'" in html
+    assert "window.addEventListener('blur', cancelAllDrags)" in html
+    assert "if (document.hidden) cancelAllDrags();" in html
+    assert 'if (state.ghost) state.ghost.remove();' in html
+    assert 'cancelAllDrags();' in html
+
+
 def test_repeated_play_and_draw_errors_are_toasts():
     html = (ROOT / 'templates' / 'game' / 'game.html').read_text()
     assert 'function showActionToast(message, icon)' in html
