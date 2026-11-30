@@ -245,6 +245,8 @@ def test_equipar_por_arraste_e_saida_do_modo():
     # ESC e finalizar turno saem do modo equipar.
     assert 'Modo equipar: ESC cancela a seleção' in html
     assert html.index('Modo equipar: ESC cancela') < html.index('Nada aberto: ESC finaliza')
+    cancel_equip = html.split('window.cancelEquipMode = function() {', 1)[1].split('};', 1)[0]
+    assert 'pendingSoulEquip = null;' in cancel_equip
     end_handler = html.split(
         "document.getElementById('end-turn-btn').addEventListener('click', function() {", 1
     )[1].split('socket.emit(', 1)[0]

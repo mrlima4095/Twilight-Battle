@@ -6747,6 +6747,7 @@ body::before {
         window.cancelEquipMode = function() {
             equipMode = false;
             selectedItemForEquip = null;
+            pendingSoulEquip = null;
             document.getElementById('equip-mode-indicator').style.display = 'none';
             
             // Remover destaque das criaturas
