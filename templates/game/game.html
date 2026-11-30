@@ -2655,15 +2655,18 @@ body::before {
             const attacker = dice.attacker_name || 'Alguém';
             const target = dice.target_name || 'um oponente';
             const totalAttack = Number(dice.total_attack) || 0;
+            const defenseRolls = Array.isArray(dice.defense) ? dice.defense.length : 0;
 
             const diceCard = (d, index, isDefense) => {
                 const face = Number(d.face) || 1;
                 const percent = Number(d.percent) || 0;
                 const power = Number(isDefense ? d.damage_cap : d.power) || 0;
                 const name = d.card_name || d.label || 'Criatura';
+                // Defesa entra depois do ataque e fica visível por mais tempo.
+                const delay = (index + (isDefense ? 2 : 0)) * 110;
                 return `
                     <div class="dice-card">
-                        <div class="dice-face ${isDefense ? 'defense' : ''}" style="animation-delay:${index * 110}ms;">${face}</div>
+                        <div class="dice-face ${isDefense ? 'defense' : ''}" style="animation-delay:${delay}ms;">${face}</div>
                         <span class="dice-name" title="${escapeHtml(name)}">${escapeHtml(name)}</span>
                         <span class="dice-power ${isDefense ? 'defense' : ''}">${isDefense ? 'até ' : ''}${power} · ${percent}%</span>
                     </div>`;
@@ -2713,7 +2716,7 @@ body::before {
                 color: '#fff',
                 confirmButtonColor: '#f0c14b',
                 showConfirmButton: false,
-                timer: 6500,
+                timer: defenseRolls ? 9000 : 6500,
                 timerProgressBar: true,
             });
         }

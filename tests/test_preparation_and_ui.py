@@ -459,6 +459,15 @@ def test_descricoes_das_mecanicas_estao_atualizadas():
     assert 'quantas vezes quiser no mesmo turno' in game_html
 
 
+def test_dados_de_defesa_ficam_visiveis_por_mais_tempo():
+    html = (ROOT / 'templates' / 'game' / 'game.html').read_text()
+    assert 'const defenseRolls = Array.isArray(dice.defense) ? dice.defense.length : 0;' in html
+    assert '// Defesa entra depois do ataque e fica visível por mais tempo.' in html
+    assert 'const delay = (index + (isDefense ? 2 : 0)) * 110;' in html
+    assert 'timer: defenseRolls ? 9000 : 6500,' in html
+    assert 'timerProgressBar: true,' in html
+
+
 def test_cartas_tem_arte_jpg_com_fallback_para_emoji():
     card_ids = (
         'elfo', 'dragao', 'fenix', 'katana',
