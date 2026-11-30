@@ -482,6 +482,25 @@ def test_descricoes_das_mecanicas_estao_atualizadas():
     assert 'quantas vezes quiser no mesmo turno' in game_html
 
 
+def test_atalhos_q_w_t_compram_abrem_cemiterio_e_alternam_chat():
+    html = (ROOT / 'templates' / 'game' / 'game.html').read_text()
+    help_html = (ROOT / 'templates' / 'game' / 'docs' / 'help.html').read_text()
+
+    assert "if (key === 'q') { evt.preventDefault(); if (gameState) drawCard(); return; }" in html
+    assert "if (key === 'w') { evt.preventDefault(); showGraveyard(); return; }" in html
+    assert "if (key === 't') { evt.preventDefault(); toggleChatMinimize(); return; }" in html
+    assert "['INPUT', 'TEXTAREA', 'SELECT'].includes(focused.tagName)" in html
+    assert "swal2-popup:not(.swal2-toast)" in html
+    assert "!evt.ctrlKey && !evt.altKey && !evt.metaKey" in html
+    assert "!evt.repeat" in html
+    assert 'title="Atalho: Q"' in html
+    assert 'title="Atalho: W"' in html
+    assert 'title="Atalho: T"' in html
+    assert '<kbd>Q</kbd> compra carta' in help_html
+    assert '<kbd>W</kbd> abre o cemitério' in help_html
+    assert '<kbd>T</kbd> abre/oculta o chat' in help_html
+
+
 def test_dados_de_defesa_ficam_visiveis_por_mais_tempo():
     html = (ROOT / 'templates' / 'game' / 'game.html').read_text()
     assert 'const defenseRolls = Array.isArray(dice.defense) ? dice.defense.length : 0;' in html

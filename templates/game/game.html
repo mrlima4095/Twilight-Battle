@@ -1319,18 +1319,18 @@ body::before {
     </div>
 
     <div class="deck-info">
-      <div class="pile" id="deck-pile" onclick="drawCard()">
+      <div class="pile" id="deck-pile" onclick="drawCard()" title="Atalho: Q">
         <strong>📚 Monte</strong><br>
         <span id="deck-count">0</span> cartas
       </div>
-      <div class="pile" id="graveyard-pile" onclick="showGraveyard()">
+      <div class="pile" id="graveyard-pile" onclick="showGraveyard()" title="Atalho: W">
         <strong>💀 Cemitério</strong><br>
         <span id="graveyard-count">0</span> cartas
       </div>
     </div>
 
     <div class="action-buttons">
-      <button class="action-btn" id="draw-btn" type="button">📥 Comprar carta</button>
+      <button class="action-btn" id="draw-btn" type="button" title="Atalho: Q">📥 Comprar carta</button>
       <button class="action-btn spell" id="spell-btn" type="button">✨ Usar Feitiço</button>
       <button class="action-btn ritual" id="ritual-btn" type="button">📿 Realizar Ritual</button>
       <button class="action-btn" id="prophet-curse-btn" type="button" style="background:linear-gradient(45deg,#800080,#4b0082);color:white">🔮 Profetizar</button>
@@ -1352,7 +1352,7 @@ body::before {
         💬 Chat da Sala
         <span class="chat-count" id="chat-count">0</span>
       </span>
-      <button class="chat-minimize-btn" id="chat-minimize-btn" type="button">−</button>
+      <button class="chat-minimize-btn" id="chat-minimize-btn" type="button" title="Atalho: T">−</button>
     </div>
     <div class="chat-messages" id="chat-messages"></div>
     <div class="chat-input-area" id="chat-input-area">
@@ -4025,6 +4025,27 @@ body::before {
             }
         });
         document.addEventListener('keydown', (evt) => {
+            // Atalhos de mesa: Q compra, W abre o cemitério e T abre/oculta o chat.
+            // Não disparam enquanto o jogador digita, usa modificadores ou há modal.
+            const focused = document.activeElement;
+            const typing = focused && (
+                focused.isContentEditable
+                || ['INPUT', 'TEXTAREA', 'SELECT'].includes(focused.tagName)
+            );
+            const modalOpen = (
+                typeof Swal !== 'undefined' && Swal.isVisible && Swal.isVisible()
+                && !!document.querySelector('.swal2-popup:not(.swal2-toast)')
+            );
+            if (
+                !typing && !modalOpen && !evt.repeat
+                && !evt.ctrlKey && !evt.altKey && !evt.metaKey
+            ) {
+                const key = (evt.key || '').toLowerCase();
+                if (key === 'q') { evt.preventDefault(); if (gameState) drawCard(); return; }
+                if (key === 'w') { evt.preventDefault(); showGraveyard(); return; }
+                if (key === 't') { evt.preventDefault(); toggleChatMinimize(); return; }
+            }
+
             if (evt.key !== 'Escape') return;
 
             // Menu de ações da carta primeiro.
@@ -5535,21 +5556,22 @@ body::before {
             const chatMessages = document.getElementById('chat-messages');
             const chatInputArea = document.getElementById('chat-input-area');
             const minimizeBtn = document.getElementById('chat-minimize-btn');
-            
+
+            if (!chatContainer) return;
             isChatMinimized = !isChatMinimized;
             // No mobile a classe de footer controla a altura; no desktop mantém
             // apenas o comportamento antigo de esconder os filhos.
             chatContainer.classList.toggle('chat-footer-collapsed', isChatMinimized);
             
             if (isChatMinimized) {
-                chatMessages.style.display = 'none';
-                chatInputArea.style.display = 'none';
-                minimizeBtn.textContent = '+';
+                if (chatMessages) chatMessages.style.display = 'none';
+                if (chatInputArea) chatInputArea.style.display = 'none';
+                if (minimizeBtn) minimizeBtn.textContent = '+';
                 localStorage.setItem(`chat_minimized_${gameId}`, 'true');
             } else {
-                chatMessages.style.display = 'flex';
-                chatInputArea.style.display = 'flex';
-                minimizeBtn.textContent = '−';
+                if (chatMessages) chatMessages.style.display = 'flex';
+                if (chatInputArea) chatInputArea.style.display = 'flex';
+                if (minimizeBtn) minimizeBtn.textContent = '−';
                 localStorage.setItem(`chat_minimized_${gameId}`, 'false');
                 // Resetar contador de não lidas
                 unreadCount = 0;
