@@ -1342,7 +1342,7 @@ body::before {
     </div>
 
     <div id="equip-mode-indicator" style="display:none;background:#4CAF50;color:white;padding:10px;border-radius:5px;margin:10px 0;text-align:center">
-      🔰 Modo Equipar ativo — clique em uma criatura para equipar o item selecionado
+      🔰 Modo Equipar ativo — clique ou arraste o item até uma criatura · ESC para cancelar
       <button type="button" onclick="cancelEquipMode()" style="margin-left:10px;padding:5px 10px;background:#ff4444;border:none;border-radius:3px;color:white;cursor:pointer">Cancelar</button>
     </div>
   </div>
@@ -3549,7 +3549,7 @@ body::before {
             const div = document.createElement('div');
             div.className = `card ${card.type} ${selectedCard === card ? 'selected' : ''}`;
             div.dataset.instanceId = card.instance_id || '';
-            div.title = 'Clique para jogar/equipar · botão direito: menu';
+            div.title = 'Clique para jogar/equipar · arraste itens até criaturas · botão direito: menu';
             const art = getCardArtHtml(card);
             const shortName = (card.name || '').substring(0, 12);
             const stats = [
@@ -3615,7 +3615,14 @@ body::before {
             }
             const slot = allowDrop && state.moved && state.target && document.contains(state.target)
                 ? state.target : null;
-            if (slot && canDropCardOnBase(state.card, slot.dataset.type)) {
+            if (slot) {
+                slot.dataset.dragSuppressClick = '1';
+                setTimeout(() => { delete slot.dataset.dragSuppressClick; }, 350);
+            }
+            if (slot && isEquippableCard(state.card)) {
+                const target = getOwnBaseCard(slot);
+                if (target) equipDraggedItemToCreature(state.card, target);
+            } else if (slot && canDropCardOnBase(state.card, slot.dataset.type)) {
                 playDraggedCardToBase(state.card, slot.dataset.type, Number(slot.dataset.index), state.handIndex);
             }
         }
@@ -3623,6 +3630,29 @@ body::before {
         function cancelHandDrag() { finishHandDrag(null, false); }
 
         function cancelAllDrags() { cancelBaseDrag(); cancelHandDrag(); }
+
+        function getOwnBaseCard(slot) {
+            if (!slot || !gameState || !currentUsername) return null;
+            const pdata = gameState.players && gameState.players[currentUsername];
+            if (!pdata) return null;
+            const baseType = slot.dataset.type;
+            if (baseType !== 'attack' && baseType !== 'defense') return null;
+            const list = pdata[baseType === 'attack' ? 'attack_bases' : 'defense_bases'] || [];
+            const index = Number(slot.dataset.index);
+            const card = list[index];
+            if (card && card.type === 'creature') return card;
+            return list.find(c => c && c.type === 'creature'
+                && c.instance_id && c.instance_id === slot.dataset.instanceId) || null;
+        }
+
+        function canDropCardOnSlot(card, slot) {
+            if (!card || !slot) return false;
+            if (isEquippableCard(card)) {
+                const target = getOwnBaseCard(slot);
+                return !!(target && canEquipOnCreature(card, target));
+            }
+            return canDropCardOnBase(card, slot.dataset.type);
+        }
 
         // Se o ponteiro sai da janela, perde a captura ou a aba vira segundo plano,
         // a carta fantasma precisa desaparecer mesmo sem pointerup no elemento.
@@ -3798,7 +3828,7 @@ body::before {
                 }
                 state.target = slot;
                 if (slot) {
-                    const valid = canDropCardOnBase(state.card, slot.dataset.type);
+                    const valid = canDropCardOnSlot(state.card, slot);
                     slot.classList.add('drag-over');
                     slot.classList.toggle('invalid', !valid);
                 }
@@ -4024,6 +4054,15 @@ body::before {
             const active = document.activeElement;
             if (active && (active.isContentEditable || ['INPUT', 'TEXTAREA'].includes(active.tagName))) {
                 active.blur();
+                return;
+            }
+
+            // Modo equipar: ESC cancela a seleção e não finaliza o turno.
+            if (equipMode) {
+                if (typeof Swal !== 'undefined' && Swal.isVisible && Swal.isVisible()) {
+                    Swal.close();
+                }
+                cancelEquipMode();
                 return;
             }
 
@@ -5895,6 +5934,9 @@ body::before {
                 return;
             }
 
+            // Finalizar o turno também encerra qualquer equipamento pendente.
+            cancelEquipMode();
+            cancelAllDrags();
             stopTurnTimer();
             
             socket.emit('player_action', {
@@ -6492,6 +6534,56 @@ body::before {
             return !equipRestriction(item, creature);
         }
 
+        // Arrastar um item da mão até uma criatura em campo tenta equipá-lo,
+        // sem precisar entrar no modo equipar.
+        function equipDraggedItemToCreature(itemCard, creatureCard) {
+            if (!gameState || gameState.current_turn !== currentUsername) return;
+            if (!itemCard || !creatureCard || creatureCard.type !== 'creature') return;
+
+            const restriction = equipRestriction(itemCard, creatureCard);
+            if (restriction) {
+                cancelEquipMode();
+                Swal.fire({
+                    icon: 'error',
+                    title: 'Não dá para equipar',
+                    text: restriction,
+                    background: '#1a1a2e',
+                    color: '#fff',
+                    confirmButtonColor: '#ffd700'
+                });
+                return;
+            }
+
+            cancelEquipMode();
+            const bonus = [
+                itemCard.attack ? `⚔️ +${escapeHtml(itemCard.attack)} ataque` : '',
+                itemCard.protection ? `🛡️ +${escapeHtml(itemCard.protection)} proteção` : '',
+            ].filter(Boolean).join('<br>');
+            Swal.fire({
+                title: 'Equipar item?',
+                html: `<div style="color:#fff;">
+                    <p><strong>Item:</strong> ${escapeHtml(itemCard.name || 'Item')}</p>
+                    <p><strong>Criatura:</strong> ${escapeHtml(creatureCard.name || 'Criatura')}</p>
+                    ${bonus}
+                </div>`,
+                icon: 'question',
+                showCancelButton: true,
+                confirmButtonText: '🔰 Equipar',
+                cancelButtonText: 'Cancelar',
+                confirmButtonColor: '#4CAF50',
+                cancelButtonColor: '#ff4444',
+                background: '#1a1a2e',
+                color: '#fff'
+            }).then((result) => {
+                if (!result.isConfirmed) return;
+                if (itemCard.id === 'lamina_almas') {
+                    openSoulSelection(itemCard, creatureCard);
+                    return;
+                }
+                emitEquipItem(itemCard, creatureCard);
+            });
+        }
+
         function isEquippableCard(card) {
             if (!card) return false;
             if (card.type === 'weapon' || card.type === 'armor' || card.type === 'equipment') return true;
@@ -6729,7 +6821,9 @@ body::before {
                             timer: 2000,
                             showConfirmButton: true
                         }).then(() => {
-                            // Finalizar turno
+                            // Finalizar turno também sai do modo equipar.
+                            cancelEquipMode();
+                            cancelAllDrags();
                             socket.emit('player_action', {
                                 game_id: gameId,
                                 action: 'end_turn',
@@ -6867,7 +6961,7 @@ body::before {
                 { id: 'swap_drag', title: 'Trocar por arraste', body: 'Arraste uma carta que já está em campo para outra base sua. Não há botão de modo troca: troque quantas vezes quiser no mesmo turno, sem gastar ação.' },
                 { id: 'dice', title: 'Dados no combate', body: 'Bases completas rolam dados: ataque 1 = 50%, 2 = 75%, 3-5 = 100%, 6 = 150%; defesa 1 = 0%, 2-3 = 25%, 4-5 = 50%, 6 = 100% do dano total.' },
                 { id: 'defense_traps', title: 'Defesa e armadilhas', body: 'Na defesa cabem criaturas e armadilhas. Armadilhas ficam disfarçadas para o inimigo.' },
-                { id: 'equip', title: 'Dois jeitos de equipar', body: 'Equipar na criatura não gasta o play. Slot do jogador (arma/botas/etc.) gasta o play e ativa efeitos de personagem.' },
+                { id: 'equip', title: 'Dois jeitos de equipar', body: 'Arraste um item da mão até uma criatura (ou use o modo equipar) para buffá-la sem gastar o play; ESC cancela o modo. Slot do jogador (arma/botas/etc.) gasta o play e ativa efeitos de personagem.' },
                 { id: 'day_night', title: 'Dia e noite', body: 'Zumbis/vampiros morrem de dia sem proteção. No tutorial o ciclo é rápido (a cada 6 turnos).' },
                 { id: 'attack', title: 'Ataque', body: 'Na 1ª rodada os ataques ficam bloqueados. Depois, ataque com o board montado: o modal de dados aparece antes do dano. Cuidado com “tropas” misteriosas na defesa inimiga.' },
                 { id: 'end', title: 'Passe o turno', body: 'Quando terminar, passe o turno. O Mentor joga devagar e de forma simples para você treinar.' },

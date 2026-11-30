@@ -92,7 +92,7 @@ TUTORIAL_TIPS = [
     {
         "id": "equip",
         "title": "Dois jeitos de equipar",
-        "body": "1) Item NA CRIATURA (botão equipar): buffa a criatura e não gasta o play do turno. 2) Item NO JOGADOR (slot arma/capacete/etc.): gasta o play e ativa efeitos de personagem (ex.: botas = troca grátis).",
+        "body": "1) Item NA CRIATURA: arraste o item da mão até ela (ou use o modo equipar; ESC cancela) e não gasta o play do turno. 2) Item NO JOGADOR (slot arma/capacete/etc.): gasta o play e ativa efeitos de personagem (ex.: botas = slot de calçado).",
     },
     {
         "id": "day_night",

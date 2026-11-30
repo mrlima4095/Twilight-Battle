@@ -227,6 +227,38 @@ def test_arraste_limpa_fantasma_quando_ponteiro_sai():
     assert 'cancelAllDrags();' in html
 
 
+def test_equipar_por_arraste_e_saida_do_modo():
+    html = (ROOT / 'templates' / 'game' / 'game.html').read_text()
+    help_html = (ROOT / 'templates' / 'game' / 'docs' / 'help.html').read_text()
+    rules_html = (ROOT / 'templates' / 'game' / 'docs' / 'rules.html').read_text()
+    ai_py = (ROOT / 'twilight' / 'game' / 'ai.py').read_text()
+
+    # Arrastar item da mão até uma criatura em campo tenta equipar.
+    assert 'function getOwnBaseCard(slot)' in html
+    assert 'function canDropCardOnSlot(card, slot)' in html
+    assert 'function equipDraggedItemToCreature(itemCard, creatureCard)' in html
+    assert 'if (isEquippableCard(card)) {' in html
+    assert 'const valid = canDropCardOnSlot(state.card, slot);' in html
+    assert 'equipDraggedItemToCreature(state.card, target);' in html
+    assert "action: 'equip_item'" in html
+
+    # ESC e finalizar turno saem do modo equipar.
+    assert 'Modo equipar: ESC cancela a seleção' in html
+    assert html.index('Modo equipar: ESC cancela') < html.index('Nada aberto: ESC finaliza')
+    end_handler = html.split(
+        "document.getElementById('end-turn-btn').addEventListener('click', function() {", 1
+    )[1].split('socket.emit(', 1)[0]
+    assert 'cancelEquipMode();' in end_handler
+    assert 'cancelAllDrags();' in end_handler
+
+    assert 'arraste o item da mão até uma criatura' in help_html
+    assert 'Arraste o item da mão até a criatura' in rules_html
+    assert 'ESC cancela o modo equipar' in help_html
+    assert 'ESC cancela' in rules_html
+    assert 'arraste o item da mão até ela' in ai_py
+    assert 'Arraste um item da mão até uma criatura' in html
+
+
 def test_repeated_play_and_draw_errors_are_toasts():
     html = (ROOT / 'templates' / 'game' / 'game.html').read_text()
     assert 'function showActionToast(message, icon)' in html
