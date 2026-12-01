@@ -889,6 +889,45 @@ body::before {
   border: 1px solid var(--border) !important; border-radius: 18px !important;
   max-width: calc(100vw - 24px) !important;
 }
+/* Lista de alvos do atalho E: uma coluna, alto contraste e alvos grandes. */
+.attack-target-popup .swal2-radio {
+  display: grid !important;
+  grid-template-columns: 1fr !important;
+  gap: 8px !important;
+  max-height: 45vh !important;
+  overflow-y: auto !important;
+  padding: 4px !important;
+}
+.attack-target-popup .swal2-radio label {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: flex-start !important;
+  gap: 10px !important;
+  width: 100% !important;
+  min-height: 44px !important;
+  margin: 0 !important;
+  padding: 10px 12px !important;
+  border: 1px solid rgba(240, 193, 75, .45) !important;
+  border-radius: 10px !important;
+  background: rgba(255, 255, 255, .07) !important;
+  color: #fff !important;
+  font-size: 15px !important;
+  font-weight: 600 !important;
+  text-align: left !important;
+  cursor: pointer !important;
+}
+.attack-target-popup .swal2-radio label:hover {
+  background: rgba(240, 193, 75, .18) !important;
+  border-color: #f0c14b !important;
+}
+.attack-target-popup .swal2-radio input[type="radio"] {
+  width: 18px !important;
+  height: 18px !important;
+  margin: 0 !important;
+  accent-color: #f0c14b !important;
+  flex: 0 0 auto !important;
+}
+.attack-target-popup .swal2-label { color: #fff !important; }
 
 /* ── Desktop: tenta caber tudo na viewport, mas permite scroll quando
    modificadores (Frente de Guerra/Campo Aberto) ou muitos oponentes
@@ -4794,8 +4833,9 @@ body::before {
                 cancelButtonText: 'Cancelar',
                 confirmButtonColor: '#ff4444',
                 cancelButtonColor: '#3085d6',
-                background: '#1a1a2e',
-                color: '#fff'
+                background: '#16122a',
+                color: '#fff',
+                customClass: { popup: 'attack-target-popup' }
             }).then((result) => {
                 if (result.isConfirmed && result.value) selectTarget(result.value);
             });

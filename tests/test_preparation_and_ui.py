@@ -512,7 +512,12 @@ def test_atalhos_q_w_e_t_compram_abrem_cemiterio_escolhem_alvo_e_alternam_chat()
     assert "targetId !== currentUsername && data && !data.dead" in menu
     assert "input: 'radio'" in menu
     assert "inputValidator: (value) => !value && 'Escolha um oponente'" in menu
+    assert "customClass: { popup: 'attack-target-popup' }" in menu
     assert 'if (result.isConfirmed && result.value) selectTarget(result.value);' in menu
+    assert '.attack-target-popup .swal2-radio label {' in html
+    assert 'grid-template-columns: 1fr !important;' in html
+    assert 'background: rgba(255, 255, 255, .07) !important;' in html
+    assert '.attack-target-popup .swal2-label { color: #fff !important; }' in html
 
     select_target = html.split('function selectTarget(targetUsername) {', 1)[1]
     assert 'if (currentPlayerIsAfk()) {' in select_target.split('const targetData', 1)[0]
