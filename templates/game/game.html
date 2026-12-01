@@ -1356,6 +1356,12 @@ body::before {
         <div class="stat">❤️ Vida: <span id="player-life">—</span></div>
         <div class="stat">🔷 Runas: <span id="player-runes">0</span></div>
         <div class="stat">🔮 Talismãs: <span id="player-talismans">0</span></div>
+        <div class="stat">🪙 Ouro: <span id="player-gold">0</span>
+          <button type="button" id="transfer-gold-btn" title="Transferir ouro para outro jogador"
+                  style="margin-left:6px;padding:2px 8px;border-radius:8px;border:1px solid var(--gold);background:rgba(240,193,75,.12);color:var(--gold);font-family:inherit;font-size:.72rem;cursor:pointer;">
+            Transferir
+          </button>
+        </div>
         <div class="inventory-list" id="player-inventory"></div>
       </div>
     </div>
@@ -2455,6 +2461,20 @@ body::before {
                     }
                 }
             }
+            else if (data.action === 'use_item' && data.result && data.result.success && isActor) {
+                const effect = data.result.effect || {};
+                if (effect.type === 'heal' && effect.amount > 0) {
+                    createHealAnimation(effect.amount, effect.target);
+                }
+                showNotice('🩹 Item usado', effect.message || data.result.message || '', 'success');
+            }
+            else if (data.action === 'transfer_gold' && data.result && data.result.success && isActor) {
+                showNotice(
+                    '🪙 Ouro transferido',
+                    `${data.result.amount} para ${data.result.target_name || data.result.target || ''}`,
+                    'success'
+                );
+            }
             else if (data.action === 'call_centaurs' && data.result && data.result.success && isActor) {
                 showNotice(
                     '🐎 Centauros Coletados!',
@@ -2788,6 +2808,75 @@ body::before {
         function requestGameState() {
             socket.emit('get_game_state', { game_id: gameId });
         }
+
+        // 🪙 Ouro: visível para todos; transferência é uma ação social livre.
+        function openGoldTransferModal() {
+            if (!gameState || !currentUsername) return;
+            const me = gameState.players[currentUsername];
+            if (!me) return;
+            const gold = Number(me.gold || 0);
+            if (gold <= 0) {
+                showNotice('Sem ouro', 'Você ainda não tem ouro. Abata caçáveis para receber recompensas.', 'info');
+                return;
+            }
+            const targets = Object.entries(gameState.players)
+                .filter(([id, p]) => id !== currentUsername && p && !p.dead)
+                .map(([id, p]) => ({ id, name: p.name || id }));
+            if (!targets.length) {
+                showNotice('Sem destino', 'Não há outros jogadores vivos para receber ouro.', 'info');
+                return;
+            }
+            const options = targets.map(t =>
+                `<option value="${escapeHtml(t.id)}">${escapeHtml(t.name)}</option>`
+            ).join('');
+            Swal.fire({
+                title: '🪙 Transferir ouro',
+                html: `
+                    <div style="text-align:left;color:#fff;">
+                        <p>Seu ouro: <strong style="color:#ffd700;">${gold}</strong></p>
+                        <label style="display:block;margin-top:10px;font-size:.85rem;">Jogador</label>
+                        <select id="gold-target" class="swal2-select"
+                            style="width:100%;padding:8px;border-radius:8px;background:#1a1a2e;color:#fff;border:1px solid #ffd700;">
+                            ${options}
+                        </select>
+                        <label style="display:block;margin-top:12px;font-size:.85rem;">Quantidade</label>
+                        <input id="gold-amount" type="number" min="1" max="${gold}" value="${Math.min(gold, 10)}"
+                            style="width:100%;padding:8px;border-radius:8px;background:#1a1a2e;color:#fff;border:1px solid #ffd700;">
+                    </div>`,
+                showCancelButton: true,
+                confirmButtonText: 'Transferir',
+                cancelButtonText: 'Cancelar',
+                confirmButtonColor: '#ffd700',
+                cancelButtonColor: '#555',
+                background: '#1a1a2e',
+                color: '#fff',
+                preConfirm: () => {
+                    const target = document.getElementById('gold-target').value;
+                    const amount = Number(document.getElementById('gold-amount').value);
+                    if (!target) {
+                        Swal.showValidationMessage('Escolha um jogador');
+                        return false;
+                    }
+                    if (!Number.isInteger(amount) || amount <= 0) {
+                        Swal.showValidationMessage('Informe um valor inteiro maior que zero');
+                        return false;
+                    }
+                    if (amount > gold) {
+                        Swal.showValidationMessage(`Você só tem ${gold} de ouro`);
+                        return false;
+                    }
+                    return { target, amount };
+                }
+            }).then((res) => {
+                if (!res.isConfirmed || !res.value) return;
+                socket.emit('player_action', {
+                    game_id: gameId,
+                    action: 'transfer_gold',
+                    params: { target_id: res.value.target, amount: res.value.amount }
+                });
+            });
+        }
+        window.openGoldTransferModal = openGoldTransferModal;
 
         function updatePlayersList(players) {
             const list = document.getElementById('player-names');
@@ -3294,6 +3383,7 @@ body::before {
                 <div class="opponent-stats">
                     <span class="stat-badge">🔮 ${playerData.talisman_count || 0}</span>
                     <span class="stat-badge">🔷 ${playerData.runes || 0}</span>
+                    <span class="stat-badge">🪙 ${playerData.gold || 0}</span>
                 </div>
                 <div class="bases-section">
                     <small>⚔️ Ataque</small>
@@ -3365,6 +3455,7 @@ body::before {
                 TwilightAvatars.apply(document.getElementById('current-avatar'), currentUsername, 30);
             }
             document.getElementById('player-life').textContent = playerData.life;
+            document.getElementById('player-gold').textContent = playerData.gold != null ? playerData.gold : 0;
 
             // Usa os contadores do servidor (mesma semântica dos oponentes), com fallback para a mão
             const runes = playerData.runes != null
@@ -3444,7 +3535,7 @@ body::before {
                         cardElement.onclick = () => selectCard(card, index);
                     }
                     cardElement.oncontextmenu = (evt) => showHandCardMenu(evt, card, index);
-                    if (card.type === 'creature' || card.type === 'trap' || isEquippableCard(card)) {
+                    if (card.type === 'creature' || card.type === 'trap' || isEquippableCard(card) || isKitMedicoCard(card)) {
                         makeHandCardDraggable(cardElement, card, index);
                     }
                     handCards.appendChild(cardElement);
@@ -3683,16 +3774,17 @@ body::before {
         function isKitMedicoValidTarget(card) {
             return !!card && card.type === 'creature' && !KIT_MEDICO_INVALID_IDS.has(card.id);
         }
-        function emitKitMedicoSpell(spellId, creatureCard) {
-            if (!spellId || !creatureCard || !creatureCard.instance_id) {
+        function emitKitMedicoSpell(cardId, creatureCard) {
+            if (!cardId || !creatureCard || !creatureCard.instance_id) {
                 showNotice('Alvo inválido', 'Escolha uma criatura sua em campo para curar.', 'error');
                 return;
             }
+            // Item consumível: ação própria, sem gastar feitiço nem exigir mago.
             socket.emit('player_action', {
                 game_id: gameId,
-                action: 'cast_spell',
+                action: 'use_item',
                 params: {
-                    spell_id: spellId,
+                    card_id: cardId,
                     target_card_id: creatureCard.instance_id
                 }
             });
@@ -3931,6 +4023,7 @@ body::before {
         function getCardEmoji(card) {
             if (!card) return '📦';
             if (card.fog || card.id === 'fog' || card.name === '???') return '🌫️';
+            if (card.type === 'item') return '🩹';
             const id = (card.id || '').toLowerCase();
             const name = (card.name || '').toLowerCase();
             const key = id + ' ' + name;
@@ -4269,6 +4362,13 @@ body::before {
                     run: () => selectCard(card, index, sourceEl),
                 });
             }
+            if (card.type === 'item') {
+                actions.push({
+                    icon: '🩹', label: 'Usar item',
+                    disabled: !myTurn, hint: !myTurn ? 'Só no seu turno' : '',
+                    run: () => selectKitMedicoTarget(card.instance_id || card.id),
+                });
+            }
             if (card.type === 'spell') {
                 actions.push({
                     icon: '✨', label: 'Usar feitiço',
@@ -4287,8 +4387,6 @@ body::before {
 
         // Requisitos espelham o motor (engine.py) para habilitar ações no modal da carta.
         function hasMageForSpell(cardId) {
-            // Kit Médico é item de uso livre: não depende de mago em campo.
-            if (cardId === 'kit_medico') return true;
             const playerData = gameState.players[currentUsername];
             if (!playerData) return false;
             return [...(playerData.attack_bases || []), ...(playerData.defense_bases || [])].some(card => {
@@ -4426,7 +4524,14 @@ body::before {
             if (!readOnly && !isOpponent && baseType === 'hand'
                     && gameState.current_turn === currentUsername) {
                 const cardKey = esc(card.id || card.instance_id || card.name || '');
-                if (card.type === 'spell' && hasMageForSpell(card.id)) {
+                if (card.type === 'item') {
+                    cardActionHtml = `
+                        <div style="margin-top:14px;text-align:center;">
+                            <button type="button" class="swal2-styled"
+                                style="padding:8px 16px;background:#e07a8b;color:#fff;font-weight:700;"
+                                onclick="selectKitMedicoTarget('${card.instance_id || cardKey}')">🩹 Usar item</button>
+                        </div>`;
+                } else if (card.type === 'spell' && hasMageForSpell(card.id)) {
                     cardActionHtml = `
                         <div style="margin-top:14px;text-align:center;">
                             <button type="button" class="swal2-styled"
@@ -4869,6 +4974,7 @@ body::before {
             else if (card.type === 'rune' || card.id === 'runa') icon = '🔷';
             else if (card.type === 'talisman') icon = '🔮';
             else if (card.type === 'trap') icon = '⚠️';
+            else if (card.type === 'item') icon = '🩹';
             
             return `
                 <div onclick="selectGraveyardCard('${card.instance_id}', '${card.name.replace(/'/g, "\\'")}')" 
@@ -5006,6 +5112,15 @@ body::before {
             else if (card.type === 'spell') {
                 message = 'Use o botão "✨ Usar Feitiço" para lançá-lo.';
             } 
+            else if (card.type === 'item') {
+                message = 'Item consumível: use uma vez por turno, sem gastar a ação de feitiço.';
+                actionButtons.push({
+                    name: '🩹 Usar item',
+                    callback: function() {
+                        selectKitMedicoTarget(card.instance_id || card.id);
+                    }
+                });
+            }
             else if (card.type === 'rune') {
                 message = 'Runas são usadas para reviver cartas (4 runas).';
             } 
@@ -5695,6 +5810,8 @@ body::before {
         // UI Event Listeners
         // | (Pegar carta)
         document.getElementById('draw-btn').addEventListener('click', drawCard);
+        const transferGoldBtn = document.getElementById('transfer-gold-btn');
+        if (transferGoldBtn) transferGoldBtn.addEventListener('click', openGoldTransferModal);
         // | (Anunciar uma profecia)
         document.getElementById('prophet-curse-btn').addEventListener('click', function() {
             if (gameState.current_turn !== currentUsername) {

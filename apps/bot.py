@@ -206,6 +206,7 @@ ACTION_BUCKET = {
     "attack": "attack",
     "swap_positions": "swap",
     "cast_spell": "spell",
+    "use_item": "item",
     "call_centaurs": "call_centaurs",
     "prophet_curse": "prophet_curse",
     "toggle_time": "toggle_time",

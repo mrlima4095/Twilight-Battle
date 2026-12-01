@@ -16,6 +16,29 @@ KIT_MEDICO_INVALID_TARGET_IDS = BEAST_CREATURE_IDS | frozenset({
     'zumbi', 'vampiro', 'vampiro_wers', 'vampiro_tayler',
 })
 
+# Ouro inicial por jogador em cada partida.
+STARTING_GOLD = 100
+
+# Recompensa em ouro por abater (em combate) uma criatura caçável.
+# Cartas fora desta tabela não pagam recompensa.
+KILL_BOUNTIES = {
+    'dragao': 40,
+    'lobisomem_crepusculo': 25,
+    'super_centauro': 30,
+    'profeta': 50,
+    'vampiro': 60,
+    'ninfa_lorem': 60,
+    'vampiro_tayler': 80,
+    'apollo': 80,
+    'vampiro_wers': 90,
+    'rei_mago': 100,
+    'mago_negro': 100,
+    'medusa': 120,
+    'apofis': 250,
+    'fenix': 300,
+    'leviatan': 300,
+}
+
 
 # Registro central das habilidades implementadas no motor.
 # As cartas referenciam esses IDs em `ability`; o cliente usa `trigger` e
@@ -675,11 +698,13 @@ CARDS = {
     "kit_medico": {
         "id": "kit_medico",
         "name": "Kit Médico",
-        "type": "spell",
+        "type": "item",
         "count": 60,
         "heal_amount": 512,
         "requires_mage": False,
-        "description": "Não requer mago. Cura 512❤️ de uma criatura viva sua em campo. Não funciona em bestas, zumbis, vampiros ou lobisomens."
+        "consumable": True,
+        "usable": True,
+        "description": "Item consumível (1 por turno). Não requer mago: cura 512❤️ de uma criatura viva sua em campo. Não funciona em bestas, zumbis, vampiros ou lobisomens."
     },
     
     # Oraculo

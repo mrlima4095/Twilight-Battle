@@ -735,7 +735,9 @@ def test_friendly_type_labels_reach_ui_and_reports():
 def test_kit_medico_usa_player_action_sem_mago_e_sem_novo_evento():
     html = (ROOT / 'templates' / 'game' / 'game.html').read_text()
 
-    assert "if (cardId === 'kit_medico') return true;" in html
+    assert "if (card.type === 'item')" in html
+    assert "action: 'use_item'" in html
+    assert "card_id: cardId" in html
     assert "hasMageForSpell(card.id)" in html
     assert "if (spellId === 'kit_medico') {" in html
     assert 'window.selectKitMedicoTarget = function(spellId)' in html
@@ -749,3 +751,18 @@ def test_kit_medico_usa_player_action_sem_mago_e_sem_novo_evento():
     assert "'lobisomem_crepusculo', 'zumbi', 'vampiro'," in html
     assert "socket.on('action_success'" in html
     assert "socket.on('action_error'" in html
+
+
+def test_ouro_visivel_e_transferencia_usa_player_action():
+    html = (ROOT / 'templates' / 'game' / 'game.html').read_text()
+    assert 'id="player-gold"' in html
+    assert 'id="transfer-gold-btn"' in html
+    assert 'function openGoldTransferModal()' in html
+    assert "action: 'transfer_gold'" in html
+
+    spectate = (ROOT / 'templates' / 'game' / 'spectate.html').read_text()
+    assert 'playerData.gold' in spectate
+
+    handlers = (ROOT / 'twilight' / 'sockets' / 'handlers.py').read_text()
+    assert "'gold': int(player_data.get('gold', 0) or 0)" in handlers
+    assert "elif action == 'transfer_gold':" in handlers

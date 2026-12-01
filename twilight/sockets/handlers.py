@@ -365,6 +365,7 @@ def handle_get_game_state(data):
                 'defense_bases': defense_bases,
                 'talisman_count': game.get_player_talismans_count(uname),
                 'runes': game.get_player_runes_count(uname),
+                'gold': int(player_data.get('gold', 0) or 0),
                 'dead': player_data.get('dead', False),
                 'observer': player_data.get('observer', False),
                 'afk': bool(player_data.get('afk', False)),
@@ -742,7 +743,8 @@ def handle_player_action(data):
         })
         return
 
-    if game.players[game.current_turn] != username:
+    # Transferir ouro é uma ação social: pode ocorrer fora do seu turno.
+    if action != 'transfer_gold' and game.players[game.current_turn] != username:
         emit('error', {'message': 'Não é o seu turno'})
         return
 
@@ -759,6 +761,15 @@ def handle_player_action(data):
             result = game.draw_card(player_name)
             if result and result.get('success'):
                 log_message = f"📥 {player_name} comprou uma carta"
+
+        elif action == 'transfer_gold':
+            result = game.transfer_gold(
+                player_name,
+                params.get('target_id') or params.get('target_player_id'),
+                params.get('amount'),
+            )
+            if result and result.get('success'):
+                log_message = result.get('message') or f"💰 {player_name} transferiu ouro"
 
         elif action == 'play_card':
             result = game.play_card(player_name, params['card_id'], params['position_type'], params['position_index'])
@@ -838,6 +849,21 @@ def handle_player_action(data):
                     log_message = f"✨ {player_name} usou um feitiço (névoa)"
                 else:
                     log_message = f"✨ {player_name} usou {spell_name}"
+
+        elif action == 'use_item':
+            result = game.use_item(
+                player_name,
+                params.get('card_id') or params.get('item_id'),
+                params.get('target_card_id'),
+            )
+            if result and result.get('success'):
+                if fog:
+                    log_message = f"🩹 {player_name} usou um item (névoa)"
+                else:
+                    log_message = (
+                        f"🩹 {player_name} usou {result.get('item', 'um item')} "
+                        f"em {result.get('target', 'uma criatura')}"
+                    )
 
         elif action == 'call_centaurs':
             result = game.call_centaurs(player_name)

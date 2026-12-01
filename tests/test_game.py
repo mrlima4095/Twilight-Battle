@@ -166,7 +166,7 @@ def _kit_game(field_card_id, life=100):
         'instance_id': 'kit1',
         'id': 'kit_medico',
         'name': 'Kit Médico',
-        'type': 'spell',
+        'type': 'item',
     }]
     return g
 
@@ -175,13 +175,24 @@ def test_kit_medico_cura_criatura_viva_sem_exigir_mago():
     g = _kit_game('elfo')
     player = g.player_data['alice']
 
-    result = g.cast_spell('alice', 'kit_medico', target_card_id='alvo1')
+    result = g.use_item('alice', 'kit1', target_card_id='alvo1')
 
     assert result['success'] is True
     assert result['effect']['amount'] == 412
     assert player['attack_bases'][0]['life'] == 512
     assert all(card['id'] != 'kit_medico' for card in player['hand'])
-    assert g.turn_actions_used['alice']['spell'] == 1
+    assert g.turn_actions_used['alice']['item'] == 1
+    assert g.turn_actions_used.get('alice', {}).get('spell', 0) == 0
+
+
+def test_kit_medico_cast_spell_delegado_para_item_legado():
+    g = _kit_game('elfo')
+
+    result = g.cast_spell('alice', 'kit_medico', target_card_id='alvo1')
+
+    assert result['success'] is True
+    assert g.turn_actions_used['alice']['item'] == 1
+    assert g.turn_actions_used.get('alice', {}).get('spell', 0) == 0
 
 
 def test_kit_medico_nao_cura_bestas_nem_mortos_vivos_e_nao_gasta_carta():
@@ -190,12 +201,12 @@ def test_kit_medico_nao_cura_bestas_nem_mortos_vivos_e_nao_gasta_carta():
         g = _kit_game(card_id)
         player = g.player_data['alice']
 
-        result = g.cast_spell('alice', 'kit_medico', target_card_id='alvo1')
+        result = g.use_item('alice', 'kit1', target_card_id='alvo1')
 
         assert result['success'] is False, card_id
         assert player['attack_bases'][0]['life'] == 100, card_id
         assert any(card['id'] == 'kit_medico' for card in player['hand']), card_id
-        assert g.turn_actions_used.get('alice', {}).get('spell', 0) == 0, card_id
+        assert g.turn_actions_used.get('alice', {}).get('item', 0) == 0, card_id
 
 
 def test_conjuntos_de_armadura_estao_completos():

@@ -10,6 +10,7 @@ import random
 import time
 from typing import Any, Optional
 
+from twilight.cards.definitions import CARDS, KIT_MEDICO_INVALID_TARGET_IDS
 from twilight.extensions import socketio
 from twilight.game.attack_reports import capture_context, create_report, display_name
 from twilight.game.chat import broadcast_system_message
@@ -479,6 +480,44 @@ def _plan_spell(game, bot: str, pdata: dict, hand: list, attack: list) -> Option
     return None
 
 
+def _plan_item(game, bot: str, pdata: dict, hand: list) -> Optional[dict]:
+    """Item consumível (Kit Médico): cura a criatura válida mais ferida."""
+    if not game.can_act(bot, "item"):
+        return None
+    kit = next(
+        (c for c in hand if c and c.get("id") == "kit_medico"),
+        None,
+    )
+    if not kit:
+        return None
+
+    best = None
+    for _, _, card in _field_creatures(pdata):
+        if card.get("id") in KIT_MEDICO_INVALID_TARGET_IDS:
+            continue
+        base = CARDS.get(card.get("id"), {})
+        try:
+            max_life = int(card.get("original_life") or base.get("life") or card.get("life") or 0)
+            life = int(card.get("life") or 0)
+        except (TypeError, ValueError):
+            continue
+        missing = max_life - life
+        if missing <= 0:
+            continue
+        if best is None or missing > best[0]:
+            best = (missing, card)
+
+    if not best:
+        return None
+    return {
+        "action": "use_item",
+        "params": {
+            "card_id": kit.get("instance_id") or "kit_medico",
+            "target_card_id": best[1].get("instance_id"),
+        },
+    }
+
+
 def _plan_revive(game, bot: str, pdata: dict, hand: list) -> Optional[dict]:
     """Revive a melhor carta do cemitério quando há 4 runas na mão."""
     if "no_runes" in (game.modifiers or []):
@@ -747,6 +786,9 @@ def plan_bot_actions(game, bot: str, difficulty: str | None = None) -> list[dict
         spell_step = _plan_spell(game, bot, p, hand, atk)
         if spell_step:
             actions.append(spell_step)
+        item_step = _plan_item(game, bot, p, hand)
+        if item_step:
+            actions.append(item_step)
 
     # 6) Reviver, rituais, Oráculo e revelar armadilhas (habilidades raras).
     if random.random() < cfg.get("ability", 0):
@@ -858,6 +900,14 @@ def _run_one_action(game, bot: str, step: dict) -> tuple[bool, Optional[dict], s
         if result and result.get("success"):
             spell = (result.get("spell") or {}).get("name", "um feitiço")
             log = f"✨ {actor} usou {spell}"
+    elif action == "use_item":
+        result = game.use_item(
+            bot,
+            params.get("card_id"),
+            params.get("target_card_id"),
+        )
+        if result and result.get("success"):
+            log = f"🩹 {actor} usou {result.get('item', 'um item')}"
     elif action == "revive":
         result = game.revive_from_graveyard(bot, params.get("card_id"))
         if result and result.get("success"):

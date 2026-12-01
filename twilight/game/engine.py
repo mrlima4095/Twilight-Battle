@@ -9,7 +9,9 @@ from twilight.cards.definitions import (
     BEAST_CREATURE_IDS,
     CARDS,
     CREATURE_ITEM_SLOTS,
+    KILL_BOUNTIES,
     KIT_MEDICO_INVALID_TARGET_IDS,
+    STARTING_GOLD,
 )
 from twilight.extensions import socketio
 from twilight.game.chat import broadcast_system_message
@@ -79,6 +81,8 @@ class Game:
         self.defense_slot_count = 1 if 'open_field' in self.modifiers else 6
         # Vida inicial (padrão 1200; hardcore 600)
         self.starting_life = 600 if 'hardcore' in self.modifiers else 1200
+        # Ouro inicial da partida (recompensas de caça aumentam durante o jogo)
+        self.starting_gold = STARTING_GOLD
         # Mão inicial
         if 'empty_hand' in self.modifiers:
             self.starting_hand_size = 0
@@ -124,12 +128,14 @@ class Game:
         atk_n = getattr(self, 'attack_slot_count', 3)
         def_n = getattr(self, 'defense_slot_count', 6)
         start_life = getattr(self, 'starting_life', 1200)
+        start_gold = getattr(self, 'starting_gold', STARTING_GOLD)
 
         return {
             'name': username,
             'username': username,
             'socket_id': socket_id,
             'life': start_life,
+            'gold': start_gold,
             'hand': hand,
             'attack_bases': [None] * atk_n,
             'defense_bases': [None] * def_n,
@@ -615,6 +621,7 @@ class Game:
             'username': username,
             'socket_id': socket_id,
             'life': 0,
+            'gold': 0,
             'hand': [],
             'attack_bases': [None] * getattr(self, 'attack_slot_count', 3),
             'defense_bases': [None] * getattr(self, 'defense_slot_count', 6),
@@ -821,6 +828,7 @@ class Game:
             'draw': 1,
             'attack': 1,
             'spell': 1,
+            'item': 1,
             'ritual': 1,
             'block': 1,
             'oracle': 1,
@@ -1446,7 +1454,10 @@ class Game:
                         pass
                     else:
                         # Aplicar dano ao próximo jogador
-                        result = self.apply_damage_to_player(next_player_name, attack_power, skip_talisman=False)
+                        result = self.apply_damage_to_player(
+                            next_player_name, attack_power,
+                            skip_talisman=False, killer_username=username,
+                        )
                         
                         self.use_action(username, 'attack')
                         
@@ -1512,6 +1523,7 @@ class Game:
             attack_power,
             is_reflected=False,
             defense_shares=defense_shares if use_defense_dice else None,
+            killer_username=username,
         )
         
         # Limpar
@@ -1704,7 +1716,8 @@ class Game:
         return healed
 
     def _destroy_card_on_attack(self, target_username, base_name, index, card,
-                                overflow=0, damage_log=None, cards_destroyed=None):
+                                overflow=0, damage_log=None, cards_destroyed=None,
+                                killer_username=None):
         """
         Remove uma carta morta por ataque e aplica as habilidades de morte.
         - Zumbi volta para a mão de quem a tinha em campo.
@@ -1719,6 +1732,7 @@ class Game:
             'returned_to_hand': False,
             'healed': [],
             'phoenix_egg': False,
+            'bounty': None,
         }
         logs = []
 
@@ -1735,6 +1749,27 @@ class Game:
                 self._give_phoenix_egg(player, card)
                 info['phoenix_egg'] = True
 
+            # Recompensa de caça: quem abateu uma criatura valiosa recebe ouro.
+            bounty = KILL_BOUNTIES.get(card.get('id'))
+            killer = self.player_data.get(killer_username) if killer_username else None
+            if bounty and killer and killer_username != target_username and not killer.get('dead'):
+                killer['gold'] = int(killer.get('gold', 0) or 0) + int(bounty)
+                info['bounty'] = {
+                    'gold': int(bounty),
+                    'killer': killer_username,
+                    'card': card_name,
+                }
+                logs.append(
+                    f"💰 {killer['name']} recebeu {bounty} de ouro por abater {card_name}"
+                )
+                broadcast_system_message(
+                    self.game_id,
+                    f"💰 {killer['name']} recebeu {bounty} de ouro por abater {card_name}!",
+                    fog_message=(
+                        f"💰 {killer['name']} recebeu {bounty} de ouro por uma caçada!"
+                    ),
+                )
+
         player[base_name][index] = None
 
         if self._is_ninfa(card) and overflow > 0 and damage_log is not None:
@@ -1750,7 +1785,7 @@ class Game:
         return info
 
     def apply_damage_to_player(self, target_username, damage_amount, is_reflected=False,
-                               skip_talisman=False, defense_shares=None):
+                               skip_talisman=False, defense_shares=None, killer_username=None):
         """
         Aplica dano a um jogador respeitando suas defesas (criaturas, talismãs, etc)
         A ORDEM de absorção: defesa índice 0→5, depois ataque índice 0→2
@@ -1896,6 +1931,7 @@ class Game:
                 destroyed = self._destroy_card_on_attack(
                     target_username, 'defense_bases', def_card['index'], card,
                     overflow=overflow, damage_log=damage_log, cards_destroyed=cards_destroyed,
+                    killer_username=killer_username,
                 )
                 cards_healed.extend(destroyed.get('healed', []))
                 damage_log.append(f"{card['name']} (defesa) foi destruída{reflected_text}")
@@ -1929,6 +1965,7 @@ class Game:
                 destroyed = self._destroy_card_on_attack(
                     target_username, 'attack_bases', atk_card['index'], card,
                     overflow=overflow, damage_log=damage_log, cards_destroyed=cards_destroyed,
+                    killer_username=killer_username,
                 )
                 cards_healed.extend(destroyed.get('healed', []))
                 damage_log.append(f"{card['name']} (ataque) foi destruída{reflected_text}")
@@ -2076,8 +2113,10 @@ class Game:
                 attack_power += 1024
         
         # Aplicar dano ao alvo (respeitando defesas)
-        result = self.apply_damage_to_player(target_name, attack_power, is_reflected=False)
-        
+        result = self.apply_damage_to_player(
+            target_name, attack_power, is_reflected=False, killer_username=attacker_name
+        )
+
         # Broadcast do ataque forçado
         broadcast_system_message(self.game_id, 
             f'🍺 {attacker_name} (controlado pela armadilha) atacou {target_name} causando {attack_power} de dano!')
@@ -3250,14 +3289,132 @@ class Game:
         result['ritual_id'] = ritual_id
         return result
 
+    # Métodos para itens de uso livre (não gastam a ação de feitiço)
+    def use_item(self, username, card_id, target_card_id=None):
+        """Usa um item consumível da mão (ex.: Kit Médico) sem exigir mago."""
+        player = self.player_data.get(username)
+        if not player:
+            return {'success': False, 'message': 'Jogador não encontrado'}
+
+        if not self.can_act(username, 'item'):
+            return {'success': False, 'message': 'Você já usou um item neste turno'}
+
+        item_index = -1
+        item_card = None
+        for i, card in enumerate(player.get('hand') or []):
+            if not card or card.get('type') != 'item':
+                continue
+            if card.get('instance_id') == card_id or card.get('id') == card_id:
+                item_index = i
+                item_card = card
+                break
+
+        if not item_card:
+            return {'success': False, 'message': 'Item não encontrado na mão'}
+
+        item_id = item_card.get('id')
+        if item_id == 'kit_medico':
+            target_error = self._validate_kit_medico_target(player, target_card_id)
+            if target_error:
+                return {'success': False, 'message': target_error}
+
+            target_card = None
+            for base_name in ('attack_bases', 'defense_bases'):
+                for card in player.get(base_name) or []:
+                    if card and card.get('instance_id') == target_card_id:
+                        target_card = card
+                        break
+                if target_card:
+                    break
+
+            heal_amount = int(item_card.get('heal_amount', 512))
+            max_life = self._default_card_life(target_card)
+            current_life = int(target_card.get('life') or 0)
+            healed = max(0, min(heal_amount, max_life - current_life))
+            target_card['life'] = current_life + healed
+
+            player['hand'].pop(item_index)
+            self.graveyard.append(item_card)
+            self.use_action(username, 'item')
+
+            message = (
+                f'🩹 {username} usou um Kit Médico e curou {healed} de {target_card["name"]}!'
+                if healed else f'🩹 {username} usou um Kit Médico em {target_card["name"]} (vida cheia).'
+            )
+            broadcast_system_message(
+                self.game_id,
+                message,
+                fog_message=f'🩹 {username} usou um Kit Médico.',
+            )
+            return {
+                'success': True,
+                'item': item_card.get('name', 'Kit Médico'),
+                'target': target_card.get('name'),
+                'amount': healed,
+                'effect': {
+                    'type': 'heal',
+                    'amount': healed,
+                    'target': target_card.get('name'),
+                    'message': message,
+                },
+            }
+
+        return {'success': False, 'message': 'Este item não pode ser usado agora'}
+
+    def transfer_gold(self, username, target_username, amount):
+        """Transfere ouro entre jogadores vivos (ação livre, fora do turno)."""
+        sender = self.player_data.get(username)
+        receiver = self.player_data.get(target_username)
+        if not sender or not receiver:
+            return {'success': False, 'message': 'Jogador não encontrado'}
+        if username == target_username:
+            return {'success': False, 'message': 'Escolha outro jogador para transferir ouro'}
+        if sender.get('dead') or receiver.get('dead'):
+            return {'success': False, 'message': 'Jogadores derrotados não podem transferir ouro'}
+
+        if isinstance(amount, bool) or (
+            isinstance(amount, float) and not amount.is_integer()
+        ):
+            return {'success': False, 'message': 'Quantidade de ouro inválida'}
+        try:
+            amount = int(amount)
+        except (TypeError, ValueError):
+            return {'success': False, 'message': 'Quantidade de ouro inválida'}
+        if amount <= 0:
+            return {'success': False, 'message': 'A quantidade de ouro precisa ser maior que zero'}
+
+        current_gold = int(sender.get('gold', 0) or 0)
+        if amount > current_gold:
+            return {'success': False, 'message': f'Você só tem {current_gold} de ouro'}
+
+        sender['gold'] = current_gold - amount
+        receiver['gold'] = int(receiver.get('gold', 0) or 0) + amount
+        message = f'💰 {sender["name"]} transferiu {amount} de ouro para {receiver["name"]}.'
+        broadcast_system_message(self.game_id, message)
+        return {
+            'success': True,
+            'message': message,
+            'amount': amount,
+            'target': target_username,
+            'target_name': receiver.get('name'),
+            'gold_left': sender['gold'],
+        }
+
     # Métodos para magias
     def cast_spell(self, username, spell_card_id, target_username=None, target_card_id=None):
         """Usa um feitiço com suporte para Rei Mago/Mago Negro"""
-        
+        player = self.player_data[username]
+
+        # Compatibilidade: clientes antigos mandam o Kit Médico como feitiço.
+        # Ele é um item consumível e usa a própria ação de item.
+        for card in player.get('hand') or []:
+            if card and card.get('id') == 'kit_medico' and (
+                card.get('instance_id') == spell_card_id or card.get('id') == spell_card_id
+            ):
+                return self.use_item(username, spell_card_id, target_card_id)
+
         if not self.can_act(username, 'spell'):
             return {'success': False, 'message': 'Você já usou um feitiço neste turno'}
-        
-        player = self.player_data[username]
         
         # Verificar se pode usar feitiços
         can_cast = False
@@ -3279,8 +3436,7 @@ class Game:
                     caster_type = 'mago_negro'
                     mage_card = card
         
-        # O Kit Médico é o único feitiço que qualquer jogador pode usar.
-        if not can_cast and spell_card_id != 'kit_medico':
+        if not can_cast:
             return {'success': False, 'message': 'Você precisa de um Mago em campo para usar feitiços'}
         
         # Procurar o feitiço
@@ -3318,12 +3474,8 @@ class Game:
             if not spell_card:
                 return {'success': False, 'message': 'Feitiço não encontrado na mão'}
 
-        # O Kit Médico valida o alvo ANTES de sair da mão: um alvo inválido
-        # não pode consumir a carta nem a ação do turno.
-        if spell_card.get('id') == 'kit_medico':
-            target_error = self._validate_kit_medico_target(player, target_card_id)
-            if target_error:
-                return {'success': False, 'message': target_error}
+        if spell_card.get('type') != 'spell':
+            return {'success': False, 'message': 'Use itens pela mão (ação de item)'}
 
         if remove_from_hand:
             player['hand'].pop(spell_index)
@@ -3592,42 +3744,6 @@ class Game:
             result['message'] = f'Eco copiou {echo.get("name")}!'
             return result
 
-        elif spell_id == 'kit_medico':
-            target_error = self._validate_kit_medico_target(caster, target_card_id)
-            if target_error:
-                return {'type': 'error', 'message': target_error}
-
-            target_card = None
-            for base_name in ('attack_bases', 'defense_bases'):
-                for card in caster.get(base_name) or []:
-                    if card and card.get('instance_id') == target_card_id:
-                        target_card = card
-                        break
-                if target_card:
-                    break
-
-            heal_amount = int(spell.get('heal_amount', 512))
-            max_life = self._default_card_life(target_card)
-            current_life = int(target_card.get('life') or 0)
-            healed = max(0, min(heal_amount, max_life - current_life))
-            target_card['life'] = current_life + healed
-
-            message = (
-                f'🩹 {caster_username} curou {healed} de {target_card["name"]} com o Kit Médico!'
-                if healed else f'🩹 {target_card["name"]} já estava com a vida cheia.'
-            )
-            broadcast_system_message(
-                self.game_id,
-                message,
-                fog_message=f'🩹 {caster_username} usou um Kit Médico.' if healed else None,
-            )
-            return {
-                'type': 'heal_card',
-                'target': target_card['name'],
-                'amount': healed,
-                'message': message,
-            }
-
         return {'type': 'unknown', 'message': 'Efeito desconhecido'}
         
     def get_available_spells(self, username):
@@ -3639,9 +3755,6 @@ class Game:
         has_rei_mago = False
         has_mago_negro = False
         has_common_mage = False
-        has_kit_medico = any(
-            card and card.get('id') == 'kit_medico' for card in player.get('hand') or []
-        )
         
         for card in player['attack_bases'] + player['defense_bases']:
             if card and card.get('type') == 'creature':
@@ -3666,7 +3779,7 @@ class Game:
         
         return {
             'success': True,
-            'has_mage': has_common_mage or has_rei_mago or has_mago_negro or has_kit_medico,
+            'has_mage': has_common_mage or has_rei_mago or has_mago_negro,
             'has_rei_mago': has_rei_mago,
             'has_mago_negro': has_mago_negro,
             'spells': available_spells,
