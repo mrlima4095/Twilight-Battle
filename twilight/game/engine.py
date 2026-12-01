@@ -5,7 +5,12 @@ from random import shuffle
 import uuid
 
 from twilight.cards.deck import create_deck, get_random_disguise
-from twilight.cards.definitions import BEAST_CREATURE_IDS, CARDS, CREATURE_ITEM_SLOTS
+from twilight.cards.definitions import (
+    BEAST_CREATURE_IDS,
+    CARDS,
+    CREATURE_ITEM_SLOTS,
+    KIT_MEDICO_INVALID_TARGET_IDS,
+)
 from twilight.extensions import socketio
 from twilight.game.chat import broadcast_system_message
 from twilight.game.rituals import RitualManager
@@ -166,6 +171,24 @@ class Game:
             return int(base.get('life') or card.get('life') or 0)
         except (TypeError, ValueError):
             return 0
+
+    @staticmethod
+    def _validate_kit_medico_target(player, target_card_id):
+        """Valida o alvo do Kit Médico antes de consumir a carta da mão."""
+        if not target_card_id:
+            return 'Escolha uma criatura sua em campo para usar o Kit Médico'
+
+        for base_name in ('attack_bases', 'defense_bases'):
+            for card in (player or {}).get(base_name) or []:
+                if not card or card.get('instance_id') != target_card_id:
+                    continue
+                if card.get('type') != 'creature':
+                    return 'O Kit Médico só funciona em criaturas'
+                if card.get('id') in KIT_MEDICO_INVALID_TARGET_IDS:
+                    return 'O Kit Médico não funciona em bestas, zumbis, vampiros ou lobisomens'
+                return None
+
+        return 'Carta alvo não encontrada em seu campo'
 
     @staticmethod
     def _ensure_ability_charges(card):
@@ -3246,11 +3269,14 @@ class Game:
                     caster_type = 'mago_negro'
                     mage_card = card
         
-        if not can_cast:
+        # O Kit Médico é o único feitiço que qualquer jogador pode usar.
+        if not can_cast and spell_card_id != 'kit_medico':
             return {'success': False, 'message': 'Você precisa de um Mago em campo para usar feitiços'}
         
         # Procurar o feitiço
         spell_card = None
+        remove_from_hand = False
+        spell_index = -1
         
         # Se for Rei Mago ou Mago Negro, pode usar qualquer feitiço (não precisa ter na mão)
         if caster_type in ['rei_mago', 'mago_negro']:
@@ -3272,17 +3298,24 @@ class Game:
                     return {'success': False, 'message': 'Feitiço não encontrado'}
         else:
             # Procurar feitiço na mão
-            spell_index = -1
             for i, card in enumerate(player['hand']):
                 if card['instance_id'] == spell_card_id or card['id'] == spell_card_id:
                     spell_card = card
                     spell_index = i
+                    remove_from_hand = True
                     break
             
             if not spell_card:
                 return {'success': False, 'message': 'Feitiço não encontrado na mão'}
-            
-            # Remover da mão
+
+        # O Kit Médico valida o alvo ANTES de sair da mão: um alvo inválido
+        # não pode consumir a carta nem a ação do turno.
+        if spell_card.get('id') == 'kit_medico':
+            target_error = self._validate_kit_medico_target(player, target_card_id)
+            if target_error:
+                return {'success': False, 'message': target_error}
+
+        if remove_from_hand:
             player['hand'].pop(spell_index)
         
         # Aplicar efeito do feitiço
@@ -3549,6 +3582,42 @@ class Game:
             result['message'] = f'Eco copiou {echo.get("name")}!'
             return result
 
+        elif spell_id == 'kit_medico':
+            target_error = self._validate_kit_medico_target(caster, target_card_id)
+            if target_error:
+                return {'type': 'error', 'message': target_error}
+
+            target_card = None
+            for base_name in ('attack_bases', 'defense_bases'):
+                for card in caster.get(base_name) or []:
+                    if card and card.get('instance_id') == target_card_id:
+                        target_card = card
+                        break
+                if target_card:
+                    break
+
+            heal_amount = int(spell.get('heal_amount', 512))
+            max_life = self._default_card_life(target_card)
+            current_life = int(target_card.get('life') or 0)
+            healed = max(0, min(heal_amount, max_life - current_life))
+            target_card['life'] = current_life + healed
+
+            message = (
+                f'🩹 {caster_username} curou {healed} de {target_card["name"]} com o Kit Médico!'
+                if healed else f'🩹 {target_card["name"]} já estava com a vida cheia.'
+            )
+            broadcast_system_message(
+                self.game_id,
+                message,
+                fog_message=f'🩹 {caster_username} usou um Kit Médico.' if healed else None,
+            )
+            return {
+                'type': 'heal_card',
+                'target': target_card['name'],
+                'amount': healed,
+                'message': message,
+            }
+
         return {'type': 'unknown', 'message': 'Efeito desconhecido'}
         
     def get_available_spells(self, username):
@@ -3560,6 +3629,9 @@ class Game:
         has_rei_mago = False
         has_mago_negro = False
         has_common_mage = False
+        has_kit_medico = any(
+            card and card.get('id') == 'kit_medico' for card in player.get('hand') or []
+        )
         
         for card in player['attack_bases'] + player['defense_bases']:
             if card and card.get('type') == 'creature':
@@ -3584,7 +3656,7 @@ class Game:
         
         return {
             'success': True,
-            'has_mage': has_common_mage or has_rei_mago or has_mago_negro,
+            'has_mage': has_common_mage or has_rei_mago or has_mago_negro or has_kit_medico,
             'has_rei_mago': has_rei_mago,
             'has_mago_negro': has_mago_negro,
             'spells': available_spells,

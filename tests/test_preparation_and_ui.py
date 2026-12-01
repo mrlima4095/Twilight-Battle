@@ -113,7 +113,7 @@ def test_pwa_assets_are_served_and_injected_into_pages(app):
     sw = client.get('/sw.js')
     sw_text = sw.get_data(as_text=True)
     assert sw.status_code == 200
-    assert 'twilight-battle-v7' in sw_text
+    assert 'twilight-battle-v8' in sw_text
     assert sw.headers['Service-Worker-Allowed'] == '/'
     # Não trava a instalação se um assets for barrado pelo proxy anti-bot.
     assert 'cache.add(url).catch(() => null)' in sw_text
@@ -198,7 +198,7 @@ def test_card_interactions_have_safe_fallbacks():
 
     # Clique inválido no modo equipar encerra o modo (inclui carta de oponente).
     assert html.count('cancelEquipMode();') >= 4
-    assert 'function hasMageForSpell()' in html
+    assert 'function hasMageForSpell(cardId)' in html
     assert 'function ritualRequirement(cardId)' in html
 
     # Fora do turno, clicar na carta abre os detalhes em modo somente leitura.
@@ -600,7 +600,7 @@ def test_cartas_tem_arte_jpg_com_fallback_para_emoji():
     sw = (ROOT / 'static' / 'sw.js').read_text()
 
     # Todas as artes entram no cache versionado (inclusive as armadilhas).
-    assert "const CACHE = 'twilight-battle-v7';" in sw
+    assert "const CACHE = 'twilight-battle-v8';" in sw
 
     assert "function getCardArtHtml(card, extraClass = '')" in game
     assert '<div class="slot-emoji">${art}</div>' in game
@@ -730,3 +730,18 @@ def test_friendly_type_labels_reach_ui_and_reports():
         html = (ROOT / 'templates' / 'game' / name).read_text()
         assert 'creature: \'Criatura\'' in html
         assert 'function friendlyType(type)' in html
+
+
+def test_kit_medico_usa_player_action_sem_mago_e_sem_novo_evento():
+    html = (ROOT / 'templates' / 'game' / 'game.html').read_text()
+
+    assert "if (cardId === 'kit_medico') return true;" in html
+    assert "hasMageForSpell(card.id)" in html
+    assert "if (spellId === 'kit_medico') {" in html
+    assert 'window.selectKitMedicoTarget = function(spellId)' in html
+    assert 'window.selectKitMedicoCreature = function(spellId, instanceId)' in html
+    assert "target_card_id: instanceId" in html
+    assert "action: 'cast_spell'" in html
+    assert "'lobisomem_crepusculo', 'zumbi', 'vampiro'," in html
+    assert "socket.on('action_success'" in html
+    assert "socket.on('action_error'" in html

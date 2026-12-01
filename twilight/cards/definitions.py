@@ -10,6 +10,12 @@ BEAST_CREATURE_IDS = frozenset({
     'dragao', 'leviatan', 'apofis', 'fenix', 'medusa', 'lobisomem_crepusculo',
 })
 
+# O Kit Médico só cura criaturas vivas: bestas, mortos-vivos e noturnos
+# amaldiçoados ficam de fora (o motor usa esta lista ao validar o alvo).
+KIT_MEDICO_INVALID_TARGET_IDS = BEAST_CREATURE_IDS | frozenset({
+    'zumbi', 'vampiro', 'vampiro_wers', 'vampiro_tayler',
+})
+
 
 # Registro central das habilidades implementadas no motor.
 # As cartas referenciam esses IDs em `ability`; o cliente usa `trigger` e
@@ -396,7 +402,38 @@ CARDS = {
         "slot": "armor",
         "protection": 220,
         "count": 25,
-        "description": "Slot peitoral. Equipado na criatura: +220 vida. Na mão não protege."
+        "armor_set": "ferro",
+        "description": "Slot peitoral. Equipado na criatura: +220 vida. Peça da Armadura de Ferro. Na mão não protege."
+    },
+    "capacete_ferro": {
+        "id": "capacete_ferro",
+        "name": "Capacete de Ferro",
+        "type": "armor",
+        "slot": "helmet",
+        "protection": 180,
+        "count": 20,
+        "armor_set": "ferro",
+        "description": "Slot capacete. Equipado na criatura: +180 vida. Peça da Armadura de Ferro. Na mão não protege."
+    },
+    "calcas_ferro": {
+        "id": "calcas_ferro",
+        "name": "Calças de Ferro",
+        "type": "armor",
+        "slot": "pants",
+        "protection": 140,
+        "count": 20,
+        "armor_set": "ferro",
+        "description": "Slot calças. Equipado na criatura: +140 vida. Peça da Armadura de Ferro. Na mão não protege."
+    },
+    "botas_ferro": {
+        "id": "botas_ferro",
+        "name": "Botas de Ferro",
+        "type": "armor",
+        "slot": "boots",
+        "protection": 100,
+        "count": 20,
+        "armor_set": "ferro",
+        "description": "Slot botas. Equipado na criatura: +100 vida. Peça da Armadura de Ferro. Na mão não protege."
     },
     "calcas_marcha": {
         "id": "calcas_marcha",
@@ -440,6 +477,53 @@ CARDS = {
         "daylight_protect": True,
         "ability": "eclipse_cloak",
         "description": "Slot peitoral. Equipado em uma criatura: +200 proteção e proteção solar (noturnos não morrem ao tomar sol). Na mão não protege."
+    },
+    "capacete_crepusculo": {
+        "id": "capacete_crepusculo",
+        "name": "Capacete do Crepúsculo",
+        "type": "armor",
+        "slot": "helmet",
+        "protection": 200,
+        "count": 12,
+        "daylight_protect": True,
+        "armor_set": "crepusculo",
+        "description": "Slot capacete. Equipado na criatura: +200 vida e proteção solar. Peça da Armadura do Crepúsculo."
+    },
+    "peitoral_crepusculo": {
+        "id": "peitoral_crepusculo",
+        "name": "Peitoral do Crepúsculo",
+        "type": "armor",
+        "slot": "armor",
+        "protection": 260,
+        "count": 12,
+        "daylight_protect": True,
+        "armor_set": "crepusculo",
+        "description": "Slot peitoral. Equipado na criatura: +260 vida e proteção solar. Peça da Armadura do Crepúsculo."
+    },
+    "calcas_crepusculo": {
+        "id": "calcas_crepusculo",
+        "name": "Calças do Crepúsculo",
+        "type": "armor",
+        "slot": "pants",
+        "protection": 160,
+        "count": 12,
+        "daylight_protect": True,
+        "ability": "damage_flat_reduce",
+        "damage_flat_reduce": 35,
+        "armor_set": "crepusculo",
+        "description": "Slot calças. Equipado na criatura: +160 vida, proteção solar e -35 de dano por golpe. Peça da Armadura do Crepúsculo."
+    },
+    "botas_crepusculo": {
+        "id": "botas_crepusculo",
+        "name": "Botas do Crepúsculo",
+        "type": "armor",
+        "slot": "boots",
+        "protection": 120,
+        "attack": 80,
+        "count": 12,
+        "daylight_protect": True,
+        "armor_set": "crepusculo",
+        "description": "Slot botas. Equipado na criatura: +120 vida, +80 ataque e proteção solar. Peça da Armadura do Crepúsculo."
     },
 
     # Lobisomem
@@ -590,6 +674,15 @@ CARDS = {
         "type": "spell",
         "count": 6,
         "description": "Requer mago. Seu PRÓXIMO ataque não ativa armadilhas (counter de Poço etc.)."
+    },
+    "kit_medico": {
+        "id": "kit_medico",
+        "name": "Kit Médico",
+        "type": "spell",
+        "count": 60,
+        "heal_amount": 512,
+        "requires_mage": False,
+        "description": "Não requer mago. Cura 512❤️ de uma criatura viva sua em campo. Não funciona em bestas, zumbis, vampiros ou lobisomens."
     },
     
     # Oraculo

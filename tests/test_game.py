@@ -1,6 +1,7 @@
 """Testes do motor: jogadas inválidas não podem consumir cartas."""
 import time
 
+from twilight.cards.definitions import CARDS
 from twilight.game.engine import Game
 from twilight.game import session as session_mod
 from twilight.state import games
@@ -147,3 +148,77 @@ def test_reaper_times_out_stuck_turn(monkeypatch):
         assert g.current_turn == 1
     finally:
         games.pop('TGAME1', None)
+
+
+def _kit_game(field_card_id, life=100):
+    g = _game()
+    player = g.player_data['alice']
+    player['attack_bases'][0] = {
+        'instance_id': 'alvo1',
+        'id': field_card_id,
+        'name': field_card_id,
+        'type': 'creature',
+        'attack': 50,
+        'life': life,
+        'original_life': CARDS.get(field_card_id, {}).get('life', 512),
+    }
+    player['hand'] = [{
+        'instance_id': 'kit1',
+        'id': 'kit_medico',
+        'name': 'Kit Médico',
+        'type': 'spell',
+    }]
+    return g
+
+
+def test_kit_medico_cura_criatura_viva_sem_exigir_mago():
+    g = _kit_game('elfo')
+    player = g.player_data['alice']
+
+    result = g.cast_spell('alice', 'kit_medico', target_card_id='alvo1')
+
+    assert result['success'] is True
+    assert result['effect']['amount'] == 412
+    assert player['attack_bases'][0]['life'] == 512
+    assert all(card['id'] != 'kit_medico' for card in player['hand'])
+    assert g.turn_actions_used['alice']['spell'] == 1
+
+
+def test_kit_medico_nao_cura_bestas_nem_mortos_vivos_e_nao_gasta_carta():
+    for card_id in ('dragao', 'fenix', 'apofis', 'leviatan',
+                    'zumbi', 'lobisomem_crepusculo', 'vampiro'):
+        g = _kit_game(card_id)
+        player = g.player_data['alice']
+
+        result = g.cast_spell('alice', 'kit_medico', target_card_id='alvo1')
+
+        assert result['success'] is False, card_id
+        assert player['attack_bases'][0]['life'] == 100, card_id
+        assert any(card['id'] == 'kit_medico' for card in player['hand']), card_id
+        assert g.turn_actions_used.get('alice', {}).get('spell', 0) == 0, card_id
+
+
+def test_conjuntos_de_armadura_estao_completos():
+    expected = {
+        'ferro': {'capacete_ferro', 'peitoral_ferro', 'calcas_ferro', 'botas_ferro'},
+        'crepusculo': {
+            'capacete_crepusculo', 'peitoral_crepusculo',
+            'calcas_crepusculo', 'botas_crepusculo',
+        },
+    }
+    for armor_set, card_ids in expected.items():
+        for card_id in card_ids:
+            card = CARDS[card_id]
+            assert card['type'] == 'armor'
+            assert card['armor_set'] == armor_set
+
+        for slot in ('helmet', 'armor', 'pants', 'boots'):
+            matches = [
+                card_id for card_id in card_ids
+                if CARDS[card_id].get('slot') == slot
+            ]
+            assert len(matches) == 1, f'{armor_set}/{slot}: {matches}'
+
+    assert CARDS['kit_medico']['count'] == 60
+    assert all(CARDS[card_id].get('daylight_protect')
+               for card_id in expected['crepusculo'])

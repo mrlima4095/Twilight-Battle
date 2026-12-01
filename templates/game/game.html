@@ -2165,7 +2165,7 @@ body::before {
             
             data.spells.forEach(spell => {
                 // Determinar se precisa de alvo
-                const needsTarget = ['feitico_cortes', 'feitico_troca', 'feitico_capitalista', 'feitico_cura'].includes(spell.id);
+                const needsTarget = ['feitico_cortes', 'feitico_troca', 'feitico_capitalista', 'feitico_cura', 'kit_medico'].includes(spell.id);
                 
                 spellsHtml += `
                     <div class="spell-option" onclick="selectSpell('${spell.id}', ${needsTarget})" 
@@ -4243,7 +4243,9 @@ body::before {
         }
 
         // Requisitos espelham o motor (engine.py) para habilitar ações no modal da carta.
-        function hasMageForSpell() {
+        function hasMageForSpell(cardId) {
+            // Kit Médico é item de uso livre: não depende de mago em campo.
+            if (cardId === 'kit_medico') return true;
             const playerData = gameState.players[currentUsername];
             if (!playerData) return false;
             return [...(playerData.attack_bases || []), ...(playerData.defense_bases || [])].some(card => {
@@ -4381,7 +4383,7 @@ body::before {
             if (!readOnly && !isOpponent && baseType === 'hand'
                     && gameState.current_turn === currentUsername) {
                 const cardKey = esc(card.id || card.instance_id || card.name || '');
-                if (card.type === 'spell' && hasMageForSpell()) {
+                if (card.type === 'spell' && hasMageForSpell(card.id)) {
                     cardActionHtml = `
                         <div style="margin-top:14px;text-align:center;">
                             <button type="button" class="swal2-styled"
@@ -5978,8 +5980,72 @@ body::before {
                 }
             });
         };
+
+        // Kit Médico: alvo é uma criatura viva do próprio campo.
+        // Mesmo fluxo player_action/cast_spell — nenhum evento Socket.IO novo.
+        window.selectKitMedicoCreature = function(spellId, instanceId) {
+            Swal.close();
+            socket.emit('player_action', {
+                game_id: gameId,
+                action: 'cast_spell',
+                params: {
+                    spell_id: spellId,
+                    target_card_id: instanceId
+                }
+            });
+        };
+        window.selectKitMedicoTarget = function(spellId) {
+            Swal.close();
+            const invalidIds = new Set([
+                'dragao', 'leviatan', 'apofis', 'fenix', 'medusa',
+                'lobisomem_crepusculo', 'zumbi', 'vampiro',
+                'vampiro_wers', 'vampiro_tayler'
+            ]);
+            const playerData = gameState.players[currentUsername] || {};
+            const targets = [];
+            for (const base of ['attack_bases', 'defense_bases']) {
+                (playerData[base] || []).forEach((card) => {
+                    if (!card || card.type !== 'creature' || invalidIds.has(card.id)) return;
+                    targets.push({
+                        id: card.instance_id,
+                        name: card.name || card.id,
+                        life: card.life,
+                        where: base === 'attack_bases' ? 'ataque' : 'defesa'
+                    });
+                });
+            }
+            if (!targets.length) {
+                showNotice('Sem alvos', 'Você não tem criaturas vivas em campo.', 'info');
+                return;
+            }
+            let html = '<div style="max-height:400px;overflow-y:auto;">';
+            targets.forEach((target) => {
+                html += `
+                    <div class="target-option" onclick="selectKitMedicoCreature('${escapeHtml(spellId)}', '${escapeHtml(target.id || '')}')"
+                         style="padding:14px;margin:10px 0;background:rgba(255,120,140,.14);border:2px solid #ff8fa3;border-radius:10px;cursor:pointer;">
+                        <strong style="color:#ffd700;">${escapeHtml(target.name)}</strong>
+                        <span style="color:#fff;"> · ${escapeHtml(target.where)} · ❤️ ${escapeHtml(target.life == null ? '—' : target.life)}</span>
+                    </div>`;
+            });
+            html += '</div>';
+            Swal.fire({
+                title: '🩹 Kit Médico',
+                html: html,
+                showConfirmButton: false,
+                showCancelButton: true,
+                cancelButtonText: 'Cancelar',
+                background: '#1a1a2e',
+                color: '#fff',
+                width: 'min(560px, calc(100vw - 24px))'
+            });
+        };
         window.selectSpell = function(spellId, needsTarget) {
             Swal.close();
+
+            if (spellId === 'kit_medico') {
+                selectKitMedicoTarget(spellId);
+                return;
+            }
 
             // Feitiços com alvo precisam da seleção independente do mago em campo.
             const targetSpells = ['feitico_cortes', 'feitico_troca', 'feitico_capitalista', 'feitico_cura'];

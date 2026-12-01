@@ -1,5 +1,5 @@
 /* Twilight Battle — service worker (somente assets locais) */
-const CACHE = 'twilight-battle-v7';
+const CACHE = 'twilight-battle-v8';
 const SHELL = [
   '/static/cards/adaga_crepusculo.jpg',
   '/static/cards/apofis.jpg',
@@ -11,9 +11,15 @@ const SHELL = [
   '/static/cards/blade_dragons.jpg',
   '/static/cards/blade_vampires.jpg',
   '/static/cards/botas_andarilho.jpg',
+  '/static/cards/botas_crepusculo.jpg',
+  '/static/cards/botas_ferro.jpg',
   '/static/cards/botas_guerra.jpg',
   '/static/cards/cajado_mago_negro.jpg',
+  '/static/cards/calcas_crepusculo.jpg',
+  '/static/cards/calcas_ferro.jpg',
   '/static/cards/calcas_marcha.jpg',
+  '/static/cards/capacete_crepusculo.jpg',
+  '/static/cards/capacete_ferro.jpg',
   '/static/cards/capacete_sentinela.jpg',
   '/static/cards/capacete_trevas.jpg',
   '/static/cards/centauro.jpg',
@@ -36,6 +42,7 @@ const SHELL = [
   '/static/cards/feitico_troca.jpg',
   '/static/cards/fenix.jpg',
   '/static/cards/katana.jpg',
+  '/static/cards/kit_medico.jpg',
   '/static/cards/lamina_almas.jpg',
   '/static/cards/leviatan.jpg',
   '/static/cards/lobisomem_crepusculo.jpg',
@@ -48,6 +55,7 @@ const SHELL = [
   '/static/cards/oraculo_imortalidade.jpg',
   '/static/cards/orc.jpg',
   '/static/cards/peitoral_carvalho.jpg',
+  '/static/cards/peitoral_crepusculo.jpg',
   '/static/cards/peitoral_ferro.jpg',
   '/static/cards/profeta.jpg',
   '/static/cards/rei_mago.jpg',
