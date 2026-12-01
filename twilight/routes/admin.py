@@ -335,64 +335,73 @@ def api_admin_force_end(admin_username, game_id):
 
     return jsonify({'success': True, 'message': f'Jogo {game_id} encerrado'})
 
+def _game_state_for_player(game, username):
+    """Monta o estado individual reenviado pelo evento 'game_state'."""
+    current_turn_username = None
+    if game.players and game.current_turn < len(game.players):
+        current_turn_username = game.players[game.current_turn]
+
+    state = {
+        'game_id': game.game_id,
+        'started': game.started,
+        'time_of_day': game.time_of_day,
+        'time_cycle': game.time_cycle,
+        'current_turn': current_turn_username,
+        'players': {},
+        'deck_count': len(game.deck),
+        'graveyard_count': len(game.graveyard),
+        'current_player_dead': game.player_data[username].get('dead', False),
+    }
+
+    for uname in game.players:
+        if uname not in game.player_data:
+            continue
+        p = game.player_data[uname]
+        player_info = {
+            'name': p['name'],
+            'username': uname,
+            'life': p['life'] if not p.get('dead', False) else 0,
+            'gold': int(p.get('gold', 0) or 0),
+            'attack_bases': p['attack_bases'],
+            'defense_bases': p['defense_bases'],
+            'talisman_count': len(p['talismans']),
+            'runes': p.get('runes', 0),
+            'dead': p.get('dead', False),
+            'observer': p.get('observer', False),
+        }
+        if uname == username and not player_info.get('dead', False):
+            player_info['hand'] = p['hand']
+            player_info['equipment'] = p['equipment']
+            player_info['talismans'] = p['talismans']
+        state['players'][uname] = player_info
+    return state
+
+
+def _broadcast_game_state(game):
+    """Reenvia 'game_state' para cada jogador conectado; retorna o total."""
+    synced = 0
+    for username in game.players:
+        socket_id = game.get_socket_id(username)
+        if socket_id and username in game.player_data:
+            socketio.emit('game_state', _game_state_for_player(game, username), room=socket_id)
+            synced += 1
+    return synced
+
+
 @bp.route('/api/admin/game/<game_id>/sync')
 @admin_required
 def api_admin_sync_game(admin_username, game_id):
     """Força sincronização de um jogo"""
     if game_id not in games:
         return jsonify({'success': False, 'message': 'Jogo não encontrado'}), 404
-    
+
     game = games[game_id]
-    synced = 0
-    
-    for username in game.players:
-        socket_id = game.get_socket_id(username)
-        if socket_id and username in game.player_data:
-            # Construir estado para cada jogador
-            current_turn_username = None
-            if game.players and game.current_turn < len(game.players):
-                current_turn_username = game.players[game.current_turn]
-            
-            state = {
-                'game_id': game_id,
-                'started': game.started,
-                'time_of_day': game.time_of_day,
-                'time_cycle': game.time_cycle,
-                'current_turn': current_turn_username,
-                'players': {},
-                'deck_count': len(game.deck),
-                'graveyard_count': len(game.graveyard),
-                'current_player_dead': game.player_data[username].get('dead', False)
-            }
-            
-            for uname in game.players:
-                if uname in game.player_data:
-                    player_info = {
-                        'name': game.player_data[uname]['name'],
-                        'username': uname,
-                        'life': game.player_data[uname]['life'] if not game.player_data[uname].get('dead', False) else 0,
-                        'attack_bases': game.player_data[uname]['attack_bases'],
-                        'defense_bases': game.player_data[uname]['defense_bases'],
-                        'talisman_count': len(game.player_data[uname]['talismans']),
-                        'runes': game.player_data[uname]['runes'],
-                        'dead': game.player_data[uname].get('dead', False),
-                        'observer': game.player_data[uname].get('observer', False)
-                    }
-                    
-                    if uname == username and not player_info.get('dead', False):
-                        player_info['hand'] = game.player_data[uname]['hand']
-                        player_info['equipment'] = game.player_data[uname]['equipment']
-                        player_info['talismans'] = game.player_data[uname]['talismans']
-                    
-                    state['players'][uname] = player_info
-            
-            socketio.emit('game_state', state, room=socket_id)
-            synced += 1
-    
+    synced = _broadcast_game_state(game)
+
     socketio.emit('admin_sync_complete', {
         'message': f'Admin {admin_username} forçou sincronização do jogo'
     }, room=game_id)
-    
+
     return jsonify({'success': True, 'synced': synced, 'message': f'{synced} jogadores sincronizados'})
 
 @bp.route('/api/admin/game/<game_id>/kick/<target_username>', methods=['POST'])
@@ -446,6 +455,7 @@ def api_admin_game_state(admin_username, game_id):
             players_data[username] = {
                 'name': p.get('name', username),
                 'life': p.get('life', 0),
+                'gold': int(p.get('gold', 0) or 0),
                 'dead': p.get('dead', False),
                 'hand': p.get('hand', []),
                 'attack_bases': p.get('attack_bases', [None, None, None]),
@@ -630,6 +640,64 @@ def api_admin_modify_life(admin_username, game_id, target_username):
         'old_life': old_life,
         'new_life': player['life'],
         'dead': player.get('dead', False)
+    })
+
+@bp.route('/api/admin/game/<game_id>/player/<target_username>/modify-gold', methods=['POST'])
+@admin_required
+def api_admin_modify_gold(admin_username, game_id, target_username):
+    """Ajusta o ouro de um jogador (economia da sala)."""
+    data = request.get_json(silent=True) or {}
+    delta = data.get('delta', 0)
+    new_gold = data.get('new_gold')
+
+    if game_id not in games:
+        return jsonify({'success': False, 'message': 'Jogo não encontrado'}), 404
+
+    game = games[game_id]
+
+    if target_username not in game.player_data:
+        return jsonify({'success': False, 'message': 'Jogador não encontrado'}), 404
+
+    player = game.player_data[target_username]
+    old_gold = int(player.get('gold', 0) or 0)
+
+    try:
+        if new_gold is not None:
+            gold = max(0, int(new_gold))
+            message = f'Admin definiu o ouro de {target_username}: {old_gold} → {gold}'
+        else:
+            gold = max(0, old_gold + int(delta))
+            if int(delta) < 0:
+                message = (
+                    f'Admin removeu {abs(int(delta))} de ouro de {target_username}: '
+                    f'{old_gold} → {gold}'
+                )
+            else:
+                message = (
+                    f'Admin deu {int(delta)} de ouro a {target_username}: '
+                    f'{old_gold} → {gold}'
+                )
+    except (TypeError, ValueError):
+        return jsonify({'success': False, 'message': 'Valor de ouro inválido'}), 400
+
+    player['gold'] = gold
+
+    # O ouro é público: atualiza a sala inteira com o novo estado.
+    _broadcast_game_state(game)
+    _emit_admin_private(game, target_username, {
+        'type': 'gold_change',
+        'target': target_username,
+        'old_gold': old_gold,
+        'new_gold': gold,
+        'silent': True,
+        'message': message,
+    })
+
+    return jsonify({
+        'success': True,
+        'old_gold': old_gold,
+        'new_gold': gold,
+        'message': message,
     })
 
 @bp.route('/api/admin/game/<game_id>/player/<target_username>/modify-hand', methods=['POST'])

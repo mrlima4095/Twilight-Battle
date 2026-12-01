@@ -391,6 +391,13 @@ body::before {
 .stat:nth-child(1) { color: #ff8fa3; border-color: rgba(255,77,109,.25); }
 .stat:nth-child(2) { color: var(--cyan); border-color: rgba(94,231,255,.25); }
 .stat:nth-child(3) { color: var(--violet); border-color: rgba(155,123,255,.25); }
+.stat-gold {
+  color: var(--gold); border-color: rgba(240,193,75,.35); cursor: pointer;
+  transition: background .15s ease, border-color .15s ease;
+}
+.stat-gold:hover, .stat-gold:focus-visible {
+  background: rgba(240,193,75,.16); border-color: rgba(240,193,75,.65); outline: none;
+}
 
 .inventory-list { display: flex; flex-wrap: wrap; gap: 6px; }
 .inventory-item {
@@ -1356,11 +1363,11 @@ body::before {
         <div class="stat">❤️ Vida: <span id="player-life">—</span></div>
         <div class="stat">🔷 Runas: <span id="player-runes">0</span></div>
         <div class="stat">🔮 Talismãs: <span id="player-talismans">0</span></div>
-        <div class="stat">🪙 Ouro: <span id="player-gold">0</span>
-          <button type="button" id="transfer-gold-btn" title="Transferir ouro para outro jogador"
-                  style="margin-left:6px;padding:2px 8px;border-radius:8px;border:1px solid var(--gold);background:rgba(240,193,75,.12);color:var(--gold);font-family:inherit;font-size:.72rem;cursor:pointer;">
-            Transferir
-          </button>
+        <div class="stat stat-gold" id="player-gold-stat" role="button" tabindex="0"
+             title="Clique para transferir ouro para outro jogador"
+             onclick="openGoldTransferModal()"
+             onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openGoldTransferModal();}">
+          🪙 Ouro: <span id="player-gold">0</span>
         </div>
         <div class="inventory-list" id="player-inventory"></div>
       </div>
@@ -5810,8 +5817,6 @@ body::before {
         // UI Event Listeners
         // | (Pegar carta)
         document.getElementById('draw-btn').addEventListener('click', drawCard);
-        const transferGoldBtn = document.getElementById('transfer-gold-btn');
-        if (transferGoldBtn) transferGoldBtn.addEventListener('click', openGoldTransferModal);
         // | (Anunciar uma profecia)
         document.getElementById('prophet-curse-btn').addEventListener('click', function() {
             if (gameState.current_turn !== currentUsername) {

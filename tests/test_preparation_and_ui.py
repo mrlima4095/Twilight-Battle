@@ -756,7 +756,9 @@ def test_kit_medico_usa_player_action_sem_mago_e_sem_novo_evento():
 def test_ouro_visivel_e_transferencia_usa_player_action():
     html = (ROOT / 'templates' / 'game' / 'game.html').read_text()
     assert 'id="player-gold"' in html
-    assert 'id="transfer-gold-btn"' in html
+    assert 'id="player-gold-stat"' in html
+    assert "onclick=\"openGoldTransferModal()\"" in html
+    assert 'id="transfer-gold-btn"' not in html
     assert 'function openGoldTransferModal()' in html
     assert "action: 'transfer_gold'" in html
 
