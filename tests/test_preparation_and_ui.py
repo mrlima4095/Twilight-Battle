@@ -323,6 +323,45 @@ def test_repeated_play_and_draw_errors_are_toasts():
     assert "showActionToast(message, 'warning');\n                return;" in html
 
 
+def test_alertas_informativos_viram_toasts():
+    html = (ROOT / 'templates' / 'game' / 'game.html').read_text()
+
+    assert 'function showNotice(title, text, icon)' in html
+    assert "showActionToast(text ? `${title} — ${text}` : title, icon || 'info');" in html
+
+    avisos = (
+        "showNotice('💀 Cemitério vazio'",
+        "🔄 Posições trocadas!",
+        "showNotice('Não é seu turno!'",
+        "showNotice('Sem magos!'",
+        "showNotice('Sem feitiços'",
+        "showNotice('Sem rituais disponíveis'",
+        "showNotice('Carta inválida'",
+        "showNotice('Slot vazio'",
+        "showNotice('Runas insuficientes'",
+        "showNotice('💀 JOGADOR MORTO'",
+        "showNotice('✅ Item equipado!'",
+        "showNotice('✅ Item desequipado!'",
+        "🔥 Ciclo alterado",
+        "showNotice('Modo AFK'",
+        "showNotice('🛡️ Primeira Rodada'",
+        "showNotice('🥚 Ovo de Fênix'",
+        "showNotice('Profeta não encontrado'",
+        "Sem criaturas válidas",
+    )
+    for aviso in avisos:
+        assert aviso in html
+
+    assert "title: '💀 Cemitério vazio'" not in html
+    assert "title: '🔄 Posições trocadas!'" not in html
+
+    # Modais que pedem decisão ou mostram detalhes continuam existindo.
+    assert "title: 'Sair do jogo?'" in html
+    assert "input: 'radio'" in html
+    assert "confirmButtonText: '⚔️ Atacar!'" in html
+    assert 'showCancelButton: true' in html
+
+
 def test_sistema_de_llm_dos_bots_foi_removido():
     game_html = (ROOT / 'templates' / 'game' / 'game.html').read_text()
     settings_html = (ROOT / 'templates' / 'web' / 'settings.html').read_text()

@@ -1797,18 +1797,13 @@ body::before {
             }
             requestGameState();
             
-            Swal.fire({
-                icon: 'success',
-                title: viewerIsSpectator ? 'Você está assistindo!' : 'Jogo iniciado!',
-                text: viewerIsSpectator
+            showNotice(
+                viewerIsSpectator ? 'Você está assistindo!' : 'Jogo iniciado!',
+                viewerIsSpectator
                     ? 'Você vai acompanhar a partida como espectador.'
                     : 'Que comece a batalha!',
-                background: '#1a1a2e',
-                color: '#fff',
-                confirmButtonColor: '#ffd700',
-                timer: 2000,
-                showConfirmButton: true
-            });
+                'success'
+            );
         });
         // | (Desconectado)
         socket.on('disconnect', function(reason) {
@@ -1818,15 +1813,11 @@ body::before {
             }
             
             if (reason === 'io server disconnect' || reason === 'transport close') {
-                Swal.fire({
-                    icon: 'warning',
-                    title: 'Desconectado',
-                    text: 'Perdeu conexão com o servidor. Tentando reconectar...',
-                    background: '#1a1a2e',
-                    color: '#fff',
-                    showConfirmButton: false,
-                    timer: 2000
-                });
+                showNotice(
+                    'Desconectado',
+                    'Perdeu conexão com o servidor. Tentando reconectar...',
+                    'warning'
+                );
                 
                 attemptReconnection();
             }
@@ -1876,15 +1867,7 @@ body::before {
                 document.getElementById('waiting-room').style.display = 'none';
                 requestGameState();
                 
-                Swal.fire({
-                    icon: 'success',
-                    title: 'Reconectado!',
-                    text: 'Sua sessão foi restaurada.',
-                    timer: 2000,
-                    showConfirmButton: false,
-                    background: '#1a1a2e',
-                    color: '#fff'
-                });
+                showNotice('Reconectado!', 'Sua sessão foi restaurada.', 'success');
             }
         });
         // | (Entrou como espectador numa partida já iniciada)
@@ -1930,15 +1913,7 @@ body::before {
                 return;
             }
             // Outro jogador saiu → só atualiza a sala
-            Swal.fire({
-                icon: 'info',
-                title: 'Jogador saiu',
-                text: data.message || `${data.username} saiu do jogo`,
-                timer: 2000,
-                showConfirmButton: false,
-                background: '#1a1a2e',
-                color: '#fff'
-            });
+            showNotice('Jogador saiu', data.message || `${data.username} saiu do jogo`, 'info');
             applyLobbyPayload(data);
             requestGameState();
             checkIfCanStart();
@@ -2091,13 +2066,7 @@ body::before {
             }
             
             if (!data.cards || data.cards.length === 0) {
-                Swal.fire({
-                    icon: 'info',
-                    title: '💀 Cemitério vazio',
-                    background: '#1a1a2e',
-                    color: '#fff',
-                    confirmButtonColor: '#ffd700'
-                });
+                showNotice('💀 Cemitério vazio', '', 'info');
                 return;
             }
             
@@ -2177,26 +2146,12 @@ body::before {
             console.log('Feitiços disponíveis:', data);
             
             if (!data.has_mage) {
-                Swal.fire({
-                    icon: 'error',
-                    title: 'Sem magos!',
-                    text: 'Você precisa de um mago em campo para usar feitiços',
-                    background: '#1a1a2e',
-                    color: '#fff',
-                    confirmButtonColor: '#ffd700'
-                });
+                showNotice('Sem magos!', 'Você precisa de um mago em campo para usar feitiços', 'error');
                 return;
             }
             
             if (data.spells.length === 0) {
-                Swal.fire({
-                    icon: 'info',
-                    title: 'Sem feitiços',
-                    text: 'Você não tem feitiços disponíveis',
-                    background: '#1a1a2e',
-                    color: '#fff',
-                    confirmButtonColor: '#ffd700'
-                });
+                showNotice('Sem feitiços', 'Você não tem feitiços disponíveis', 'info');
                 return;
             }
             
@@ -2236,14 +2191,7 @@ body::before {
             console.log('Rituais disponíveis:', data);
             
             if (data.rituals.length === 0) {
-                Swal.fire({
-                    icon: 'info',
-                    title: 'Sem rituais disponíveis',
-                    text: 'Você não tem rituais disponíveis no momento',
-                    background: '#1a1a2e',
-                    color: '#fff',
-                    confirmButtonColor: '#ffd700'
-                });
+                showNotice('Sem rituais disponíveis', 'Você não tem rituais disponíveis no momento', 'info');
                 return;
             }
             
@@ -2308,15 +2256,7 @@ body::before {
         socket.on('player_died', function(data) {
             console.log('Jogador morreu:', data);
             
-            Swal.fire({
-                icon: 'info',
-                title: '💀 JOGADOR MORTO',
-                html: `<p style="color: #fff;">${data.message}</p>`,
-                background: '#1a1a2e',
-                color: '#fff',
-                confirmButtonColor: '#ffd700',
-                timer: 3000
-            });
+            showNotice('💀 JOGADOR MORTO', data.message, 'info');
             
             if (data.player_id === currentUsername) {
                 setTimeout(() => {
@@ -2482,93 +2422,39 @@ body::before {
             // Alerts: só o autor (evita spam pra sala inteira)
             if (data.action === 'swap_positions' && data.result && data.result.success) {
                 if (isActor) {
-                    Swal.fire({
-                        icon: 'success',
-                        title: '🔄 Posições trocadas!',
-                        text: data.result.message || 'Cartas trocadas com sucesso',
-                        timer: 1500,
-                        showConfirmButton: false,
-                        background: '#1a1a2e',
-                        color: '#fff'
-                    });
+                    showNotice(
+                        '🔄 Posições trocadas!',
+                        data.result.message || 'Cartas trocadas com sucesso',
+                        'success'
+                    );
                 }
             }
             else if (data.action === 'revive' && data.result && isActor) {
-                Swal.fire({
-                    icon: 'success',
-                    title: '🔄 Carta Revivida!',
-                    html: `<p style="color: #fff;">${data.result.message || ''}</p>`,
-                    background: '#1a1a2e',
-                    color: '#fff',
-                    confirmButtonColor: '#4CAF50',
-                    timer: 3000
-                });
+                showNotice('🔄 Carta Revivida!', data.result.message || '', 'success');
             }
             else if (data.action === 'ritual' && data.result && isActor) {
-                Swal.fire({
-                    icon: 'success',
-                    title: '📿 Ritual Realizado!',
-                    html: `<p style="color: #fff;">${data.result.message || ''}</p>`,
-                    background: '#1a1a2e',
-                    color: '#fff',
-                    confirmButtonColor: '#9370db',
-                    timer: 3000
-                });
+                showNotice('📿 Ritual Realizado!', data.result.message || '', 'success');
             }
             else if (data.action === 'equip_item' && data.result && isActor) {
-                Swal.fire({
-                    icon: 'success',
-                    title: '✅ Item equipado!',
-                    html: `<p style="color: #fff;">${data.result.message || 'Item equipado com sucesso!'}</p>`,
-                    background: '#1a1a2e',
-                    color: '#fff',
-                    confirmButtonColor: '#ffd700',
-                    timer: 2000
-                });
+                showNotice('✅ Item equipado!', data.result.message || 'Item equipado com sucesso!', 'success');
             }
             else if (data.action === 'unequip_item' && data.result && isActor) {
-                Swal.fire({
-                    icon: 'success',
-                    title: '✅ Item desequipado!',
-                    html: `<p style="color: #fff;">${data.result.message || 'Item desequipado com sucesso!'}</p>`,
-                    background: '#1a1a2e',
-                    color: '#fff',
-                    confirmButtonColor: '#ffd700',
-                    timer: 2000
-                });
+                showNotice('✅ Item desequipado!', data.result.message || 'Item desequipado com sucesso!', 'success');
             }
             else if (data.action === 'cast_spell' && data.result && data.result.effect) {
                 if (data.result.effect.type === 'heal') {
                     createHealAnimation(data.result.effect.amount, data.result.effect.target);
                     if (isActor) {
-                        Swal.fire({
-                            icon: 'success',
-                            title: '✨ Feitiço de Cura!',
-                            html: `<p style="color: #fff;">${data.result.effect.message || ''}</p>`,
-                            background: '#1a1a2e',
-                            color: '#fff',
-                            confirmButtonColor: '#4CAF50',
-                            timer: 2000
-                        });
+                        showNotice('✨ Feitiço de Cura!', data.result.effect.message || '', 'success');
                     }
                 }
             }
             else if (data.action === 'call_centaurs' && data.result && data.result.success && isActor) {
-                Swal.fire({
-                    icon: 'success',
-                    title: '🐎 Centauros Coletados!',
-                    html: `
-                        <div style="text-align: center;">
-                            <div style="font-size: 48px; margin-bottom: 10px;">🐎</div>
-                            <p style="color: #ffd700; font-size: 18px;">${data.result.message || ''}</p>
-                            <p style="color: #fff; margin-top: 10px;">Você coletou <strong>${data.result.centaurs_collected}</strong> centauro(s)!</p>
-                        </div>
-                    `,
-                    background: '#1a1a2e',
-                    color: '#fff',
-                    confirmButtonColor: '#4CAF50',
-                    timer: 3000
-                });
+                showNotice(
+                    '🐎 Centauros Coletados!',
+                    `${data.result.message || 'Centauros coletados!'} (${data.result.centaurs_collected} centauro(s))`,
+                    'success'
+                );
             }
             else if (data.action === 'toggle_time' && data.result && data.result.success) {
                 // ciclo afeta todos — toast curto
@@ -2579,15 +2465,11 @@ body::before {
                     timeIndicator.style.animation = 'fadeInOut 0.5s ease';
                     setTimeout(() => { timeIndicator.style.animation = ''; }, 500);
                 }
-                Swal.fire({
-                    icon: 'info',
-                    title: '🔥 Ciclo alterado',
-                    text: `${(oldTime || '').toUpperCase()} → ${(newTime || '').toUpperCase()}`,
-                    timer: 1800,
-                    showConfirmButton: false,
-                    background: '#1a1a2e',
-                    color: '#fff'
-                });
+                showNotice(
+                    '🔥 Ciclo alterado',
+                    `${(oldTime || '').toUpperCase()} → ${(newTime || '').toUpperCase()}`,
+                    'info'
+                );
             }
             else if (data.action === 'attack' && data.result) {
                 const r = data.result;
@@ -2641,6 +2523,11 @@ body::before {
             });
         }
 
+        // Avisos que só informam (sem confirmar/cancelar) viram toast.
+        function showNotice(title, text, icon) {
+            showActionToast(text ? `${title} — ${text}` : title, icon || 'info');
+        }
+
         // Limites por turno/rodada e erros leves de equipamento viram toast.
         function isToastableActionError(message) {
             return (
@@ -2679,14 +2566,7 @@ body::before {
                 return;
             }
 
-            Swal.fire({
-                icon: 'error',
-                title: 'Erro',
-                text: message,
-                background: '#1a1a2e',
-                color: '#fff',
-                confirmButtonColor: '#ffd700'
-            });
+            showNotice('Erro', message, 'error');
         });
 
         function isFogOfWar() {
@@ -3098,14 +2978,7 @@ body::before {
                     requestGameState();
                 })
                 .catch((error) => {
-                    Swal.fire({
-                        icon: 'error',
-                        title: 'Modo AFK',
-                        text: error.message || 'Não foi possível alterar o modo AFK',
-                        background: '#1a1a2e',
-                        color: '#fff',
-                        confirmButtonColor: '#ffd700'
-                    });
+                    showNotice('Modo AFK', error.message || 'Não foi possível alterar o modo AFK', 'error');
                 })
                 .finally(() => {
                     if (btn) btn.disabled = false;
@@ -3970,31 +3843,15 @@ body::before {
             }
 
             if (baseType === 'attack' && card.type !== 'creature') {
-                return Swal.fire({
-                    icon: 'error',
-                    title: 'Carta inválida',
-                    text: 'Apenas criaturas podem ser colocadas em posições de ATAQUE',
-                    background: '#1a1a2e', color: '#fff', confirmButtonColor: '#ffd700'
-                });
+                return showNotice('Carta inválida', 'Apenas criaturas podem ser colocadas em posições de ATAQUE', 'error');
             }
             if (baseType === 'defense' && card.type !== 'creature' && card.type !== 'trap') {
-                return Swal.fire({
-                    icon: 'error',
-                    title: 'Carta inválida',
-                    text: `Apenas criaturas e armadilhas podem ser colocadas em posições de DEFESA (tipo: ${card.type})`,
-                    background: '#1a1a2e', color: '#fff', confirmButtonColor: '#ffd700'
-                });
+                return showNotice('Carta inválida', `Apenas criaturas e armadilhas podem ser colocadas em posições de DEFESA (tipo: ${card.type})`, 'error');
             }
 
             Swal.close();
             if (card.type === 'trap') {
-                Swal.fire({
-                    icon: 'info',
-                    title: '⚠️ Armadilha posicionada!',
-                    text: `${card.name} foi colocada em posição de defesa. Será ativada quando atacada!`,
-                    timer: 2000, showConfirmButton: false,
-                    background: '#1a1a2e', color: '#fff'
-                });
+                showNotice('⚠️ Armadilha posicionada!', `${card.name} foi colocada em posição de defesa. Será ativada quando atacada!`, 'info');
             }
 
             socket.emit('player_action', {
@@ -4400,12 +4257,7 @@ body::before {
                 cancelEquipMode();
             }
             if (!card) {
-                Swal.fire({
-                    icon: 'info',
-                    title: 'Slot vazio',
-                    text: 'Não há carta nesta posição.',
-                    background: '#1a1a2e', color: '#fff', confirmButtonColor: '#ffd700'
-                });
+                showNotice('Slot vazio', 'Não há carta nesta posição.', 'info');
                 return;
             }
 
@@ -4573,14 +4425,7 @@ body::before {
                 if (card) {
                     showCardDetails(card, currentUsername, 'graveyard', 0, false, true);
                 } else {
-                    Swal.fire({
-                        icon: 'info',
-                        title: cardName || 'Carta',
-                        text: 'Carta do cemitério',
-                        background: '#1a1a2e',
-                        color: '#fff',
-                        confirmButtonColor: '#ffd700'
-                    });
+                    showNotice(cardName || 'Carta', 'Carta do cemitério', 'info');
                 }
                 return;
             }
@@ -4593,14 +4438,7 @@ body::before {
             const runasCount = runas.length;
             
             if (runasCount < 4) {
-                Swal.fire({
-                    icon: 'error',
-                    title: 'Runas insuficientes',
-                    html: `<p style="color: #fff;">Você precisa de <strong style="color: #ffd700;">4 runas</strong> para reviver uma carta.<br>Você tem apenas <strong style="color: #ff4444;">${runasCount}</strong> runa(s).</p>`,
-                    background: '#1a1a2e',
-                    color: '#fff',
-                    confirmButtonColor: '#ffd700'
-                });
+                showNotice('Runas insuficientes', `Você precisa de 4 runas para reviver uma carta. Você tem apenas ${runasCount} runa(s).`, 'error');
                 return;
             }
             
@@ -4693,15 +4531,7 @@ body::before {
                 } else {
                     // Clique em slot vazio/carta que não é criatura: sai do modo equipar.
                     cancelEquipMode();
-                    Swal.fire({
-                        icon: 'error',
-                        title: 'Alvo inválido',
-                        text: 'Você só pode equipar itens em criaturas',
-                        timer: 1500,
-                        showConfirmButton: false,
-                        background: '#1a1a2e',
-                        color: '#fff'
-                    });
+                    showNotice('Alvo inválido', 'Você só pode equipar itens em criaturas', 'error');
                 }
                 return;
             }
@@ -4721,14 +4551,7 @@ body::before {
                     if (selectedCard.type === 'creature') {
                         isValidPlacement = true;
                     } else {
-                        Swal.fire({
-                            icon: 'error',
-                            title: 'Carta inválida',
-                            text: 'Apenas criaturas podem ser colocadas em posições de ATAQUE',
-                            background: '#1a1a2e',
-                            color: '#fff',
-                            confirmButtonColor: '#ffd700'
-                        });
+                        showNotice('Carta inválida', 'Apenas criaturas podem ser colocadas em posições de ATAQUE', 'error');
                         return;
                     }
                 } 
@@ -4739,25 +4562,10 @@ body::before {
                         
                         // Mensagem específica para armadilha
                         if (selectedCard.type === 'trap') {
-                            Swal.fire({
-                                icon: 'info',
-                                title: '⚠️ Armadilha posicionada!',
-                                text: `${selectedCard.name} foi colocada em posição de defesa. Será ativada quando atacada!`,
-                                timer: 2000,
-                                showConfirmButton: false,
-                                background: '#1a1a2e',
-                                color: '#fff'
-                            });
+                            showNotice('⚠️ Armadilha posicionada!', `${selectedCard.name} foi colocada em posição de defesa. Será ativada quando atacada!`, 'info');
                         }
                     } else {
-                        Swal.fire({
-                            icon: 'error',
-                            title: 'Carta inválida',
-                            text: `Apenas criaturas e armadilhas podem ser colocadas em posições de DEFESA (tipo: ${selectedCard.type})`,
-                            background: '#1a1a2e',
-                            color: '#fff',
-                            confirmButtonColor: '#ffd700'
-                        });
+                        showNotice('Carta inválida', `Apenas criaturas e armadilhas podem ser colocadas em posições de DEFESA (tipo: ${selectedCard.type})`, 'error');
                         return;
                     }
                 }
@@ -4847,13 +4655,7 @@ body::before {
                 return;
             }
             if (gameState.current_turn !== currentUsername) {
-                Swal.fire({
-                    icon: 'error',
-                    title: 'Não é seu turno!',
-                    background: '#1a1a2e',
-                    color: '#fff',
-                    confirmButtonColor: '#ffd700'
-                });
+                showNotice('Não é seu turno!', '', 'error');
                 return;
             }
             
@@ -4868,14 +4670,7 @@ body::before {
             
             // Verificar se o alvo já está morto
             if (targetData.dead) {
-                Swal.fire({
-                    icon: 'info',
-                    title: 'Alvo inválido',
-                    text: 'Este jogador já está morto!',
-                    background: '#1a1a2e',
-                    color: '#fff',
-                    confirmButtonColor: '#ffd700'
-                });
+                showNotice('Alvo inválido', 'Este jogador já está morto!', 'info');
                 return;
             }
             
@@ -4890,27 +4685,13 @@ body::before {
             }
             
             if (!hasAttackCards) {
-                Swal.fire({
-                    icon: 'warning',
-                    title: 'Sem cartas de ataque!',
-                    text: 'Você precisa de criaturas em posição de ataque',
-                    background: '#1a1a2e',
-                    color: '#fff',
-                    confirmButtonColor: '#ffd700'
-                });
+                showNotice('Sem cartas de ataque!', 'Você precisa de criaturas em posição de ataque', 'warning');
                 return;
             }
             
             // Verificar se é a primeira rodada
             if (gameState.attacks_blocked || gameState.first_round) {
-                Swal.fire({
-                    icon: 'info',
-                    title: '🛡️ Primeira Rodada',
-                    text: 'Ataques estão bloqueados até que todos os jogadores tenham jogado pelo menos uma vez!',
-                    background: '#1a1a2e',
-                    color: '#fff',
-                    confirmButtonColor: '#ffd700'
-                });
+                showNotice('🛡️ Primeira Rodada', 'Ataques estão bloqueados até que todos os jogadores tenham jogado pelo menos uma vez!', 'info');
                 return;
             }
             
@@ -4948,13 +4729,7 @@ body::before {
                 return;
             }
             if (gameState.current_turn !== currentUsername) {
-                Swal.fire({
-                    icon: 'error',
-                    title: 'Não é seu turno!',
-                    background: '#1a1a2e',
-                    color: '#fff',
-                    confirmButtonColor: '#ffd700'
-                });
+                showNotice('Não é seu turno!', '', 'error');
                 return;
             }
             
@@ -4969,15 +4744,7 @@ body::before {
             if (!item) return;
             if (item.id === 'ovo_fenix') {
                 const turns = item.turns_remaining != null ? item.turns_remaining : '?';
-                Swal.fire({
-                    icon: 'info',
-                    title: '🥚 Ovo de Fênix',
-                    html: `Faltam <strong>${turns} turno(s)</strong> para a Fênix renascer com metade da vida.<br>` +
-                          'Se alguém reviver a Fênix do cemitério ou você for derrotado, o ovo some.',
-                    background: '#1a1a2e',
-                    color: '#fff',
-                    confirmButtonColor: '#ffd700'
-                });
+                showNotice('🥚 Ovo de Fênix', `Faltam ${turns} turno(s) para a Fênix renascer com metade da vida. Se alguém reviver a Fênix do cemitério ou você for derrotado, o ovo some.`, 'info');
                 return;
             }
             Swal.fire({
@@ -4999,14 +4766,7 @@ body::before {
             }
             
             if (gameState.graveyard_count === 0) {
-                Swal.fire({
-                    icon: 'info',
-                    title: '💀 Cemitério vazio',
-                    text: 'Nenhuma carta no cemitério ainda.',
-                    background: '#1a1a2e',
-                    color: '#fff',
-                    confirmButtonColor: '#ffd700'
-                });
+                showNotice('💀 Cemitério vazio', 'Nenhuma carta no cemitério ainda.', 'info');
                 return;
             }
             
@@ -5228,14 +4988,7 @@ body::before {
             
             const playerData = gameState.players[currentUsername];
             if (!playerData) {
-                Swal.fire({
-                    icon: 'error',
-                    title: 'Erro',
-                    text: 'Dados do jogador não encontrados',
-                    background: '#1a1a2e',
-                    color: '#fff',
-                    confirmButtonColor: '#ffd700'
-                });
+                showNotice('Erro', 'Dados do jogador não encontrados', 'error');
                 return;
             }
             
@@ -5261,14 +5014,7 @@ body::before {
             console.log('Total de criaturas disponíveis:', creatures.length);
             
             if (creatures.length === 0) {
-                Swal.fire({
-                    icon: 'error',
-                    title: 'Sem criaturas',
-                    text: 'Você não tem criaturas em campo para equipar este item',
-                    background: '#1a1a2e',
-                    color: '#fff',
-                    confirmButtonColor: '#ffd700'
-                });
+                showNotice('Sem criaturas', 'Você não tem criaturas em campo para equipar este item', 'error');
                 return;
             }
             
@@ -5449,26 +5195,13 @@ body::before {
         }
         function callCentaurs() {
             if (gameState.current_turn !== currentUsername) {
-                Swal.fire({
-                    icon: 'error',
-                    title: 'Não é seu turno!',
-                    background: '#1a1a2e',
-                    color: '#fff',
-                    confirmButtonColor: '#ffd700'
-                });
+                showNotice('Não é seu turno!', '', 'error');
                 return;
             }
             
             // Verificar se tem Super Centauro com habilidade disponível
             if (!hasCallCentaurosAvailable()) {
-                Swal.fire({
-                    icon: 'error',
-                    title: 'Super Centauro não disponível',
-                    text: 'Você precisa ter um Super Centauro em campo que ainda não usou esta habilidade',
-                    background: '#1a1a2e',
-                    color: '#fff',
-                    confirmButtonColor: '#ffd700'
-                });
+                showNotice('Super Centauro não disponível', 'Você precisa ter um Super Centauro em campo que ainda não usou esta habilidade', 'error');
                 return;
             }
             
@@ -5537,26 +5270,13 @@ body::before {
         }
         function toggleTimeOfDay() {
             if (gameState.current_turn !== currentUsername) {
-                Swal.fire({
-                    icon: 'error',
-                    title: 'Não é seu turno!',
-                    background: '#1a1a2e',
-                    color: '#fff',
-                    confirmButtonColor: '#ffd700'
-                });
+                showNotice('Não é seu turno!', '', 'error');
                 return;
             }
             
             // Verificar se tem Fênix com habilidade disponível
             if (!hasToggleTimeAvailable()) {
-                Swal.fire({
-                    icon: 'error',
-                    title: 'Fênix não disponível',
-                    text: 'Você precisa ter uma Fênix em campo que ainda não usou esta habilidade neste turno',
-                    background: '#1a1a2e',
-                    color: '#fff',
-                    confirmButtonColor: '#ffd700'
-                });
+                showNotice('Fênix não disponível', 'Você precisa ter uma Fênix em campo que ainda não usou esta habilidade neste turno', 'error');
                 return;
             }
             
@@ -5863,12 +5583,7 @@ body::before {
                 .then(response => response.json().catch(() => ({})).then(data => ({ code: response.status, data })))
                 .then(({ code, data }) => {
                     if (!data.success) {
-                        Swal.fire({
-                            icon: 'error',
-                            title: 'Não foi possível abrir o relatório',
-                            text: data.message || `Erro ${code}`,
-                            background: '#1a1a2e', color: '#fff', confirmButtonColor: '#ffd700'
-                        });
+                        showNotice('Não foi possível abrir o relatório', data.message || `Erro ${code}`, 'error');
                         return;
                     }
                     Swal.fire({
@@ -5879,10 +5594,7 @@ body::before {
                     });
                 })
                 .catch(() => {
-                    Swal.fire({
-                        icon: 'error', title: 'Erro ao carregar o relatório',
-                        background: '#1a1a2e', color: '#fff', confirmButtonColor: '#ffd700'
-                    });
+                    showNotice('Erro ao carregar o relatório', '', 'error');
                 });
         }
 
@@ -5914,13 +5626,7 @@ body::before {
         // | (Anunciar uma profecia)
         document.getElementById('prophet-curse-btn').addEventListener('click', function() {
             if (gameState.current_turn !== currentUsername) {
-                Swal.fire({
-                    icon: 'error',
-                    title: 'Não é seu turno!',
-                    background: '#1a1a2e',
-                    color: '#fff',
-                    confirmButtonColor: '#ffd700'
-                });
+                showNotice('Não é seu turno!', '', 'error');
                 return;
             }
             
@@ -5936,14 +5642,7 @@ body::before {
             }
             
             if (!hasProphet) {
-                Swal.fire({
-                    icon: 'error',
-                    title: 'Profeta não encontrado',
-                    text: 'Você precisa ter um Profeta em campo para usar esta habilidade',
-                    background: '#1a1a2e',
-                    color: '#fff',
-                    confirmButtonColor: '#ffd700'
-                });
+                showNotice('Profeta não encontrado', 'Você precisa ter um Profeta em campo para usar esta habilidade', 'error');
                 return;
             }
             
@@ -5959,14 +5658,7 @@ body::before {
             }
             
             if (targets.length === 0) {
-                Swal.fire({
-                    icon: 'info',
-                    title: 'Sem alvos',
-                    text: 'Não há outros jogadores vivos',
-                    background: '#1a1a2e',
-                    color: '#fff',
-                    confirmButtonColor: '#ffd700'
-                });
+                showNotice('Sem alvos', 'Não há outros jogadores vivos', 'info');
                 return;
             }
             
@@ -5998,13 +5690,7 @@ body::before {
         // | (Usar uma profecia)
         document.getElementById('spell-btn').addEventListener('click', function() {
             if (gameState.current_turn !== currentUsername) {
-                Swal.fire({
-                    icon: 'error',
-                    title: 'Não é seu turno!',
-                    background: '#1a1a2e',
-                    color: '#fff',
-                    confirmButtonColor: '#ffd700'
-                });
+                showNotice('Não é seu turno!', '', 'error');
                 return;
             }
             
@@ -6014,13 +5700,7 @@ body::before {
         // | (Executar um ritual)
         document.getElementById('ritual-btn').addEventListener('click', function() {
             if (gameState.current_turn !== currentUsername) {
-                Swal.fire({
-                    icon: 'error',
-                    title: 'Não é seu turno!',
-                    background: '#1a1a2e',
-                    color: '#fff',
-                    confirmButtonColor: '#ffd700'
-                });
+                showNotice('Não é seu turno!', '', 'error');
                 return;
             }
             
@@ -6030,13 +5710,7 @@ body::before {
         // | (Finalizar turno)
         document.getElementById('end-turn-btn').addEventListener('click', function() {
             if (gameState.current_turn !== currentUsername) {
-                Swal.fire({
-                    icon: 'error',
-                    title: 'Não é seu turno!',
-                    background: '#1a1a2e',
-                    color: '#fff',
-                    confirmButtonColor: '#ffd700'
-                });
+                showNotice('Não é seu turno!', '', 'error');
                 return;
             }
 
@@ -6054,13 +5728,7 @@ body::before {
         // | (Executar um oraculo)
         document.getElementById('oracle-btn').addEventListener('click', function() {
             if (gameState.current_turn !== currentUsername) {
-                Swal.fire({
-                    icon: 'error',
-                    title: 'Não é seu turno!',
-                    background: '#1a1a2e',
-                    color: '#fff',
-                    confirmButtonColor: '#ffd700'
-                });
+                showNotice('Não é seu turno!', '', 'error');
                 return;
             }
             
@@ -6076,13 +5744,7 @@ body::before {
             }
             
             if (players.length === 0) {
-                Swal.fire({
-                    icon: 'info',
-                    title: 'Nenhum alvo',
-                    background: '#1a1a2e',
-                    color: '#fff',
-                    confirmButtonColor: '#ffd700'
-                });
+                showNotice('Nenhum alvo', '', 'info');
                 return;
             }
             
@@ -6144,14 +5806,7 @@ body::before {
                     // Sucesso - o jogo vai começar
                 })
                 .catch(error => {
-                    Swal.fire({
-                        icon: 'error',
-                        title: 'Erro',
-                        text: error.message,
-                        background: '#1a1a2e',
-                        color: '#fff',
-                        confirmButtonColor: '#ffd700'
-                    });
+                    showNotice('Erro', error.message, 'error');
                     // Reabilitar botão em caso de erro
                     btn.disabled = false;
                     btn.textContent = 'Começar jogo';
@@ -6332,14 +5987,7 @@ body::before {
                 }
                 
                 if (targets.length === 0) {
-                    Swal.fire({
-                        icon: 'error',
-                        title: 'Sem alvos',
-                        text: 'Não há outros jogadores para alvo',
-                        background: '#1a1a2e',
-                        color: '#fff',
-                        confirmButtonColor: '#ffd700'
-                    });
+                    showNotice('Sem alvos', 'Não há outros jogadores para alvo', 'error');
                     return;
                 }
                 
@@ -6447,14 +6095,7 @@ body::before {
             Swal.close();
             
             if (cards.length === 0) {
-                Swal.fire({
-                    icon: 'info',
-                    title: 'Sem cartas',
-                    text: 'O oponente não tem cartas em campo',
-                    background: '#1a1a2e',
-                    color: '#fff',
-                    confirmButtonColor: '#ffd700'
-                });
+                showNotice('Sem cartas', 'O oponente não tem cartas em campo', 'info');
                 return;
             }
             
@@ -6547,16 +6188,13 @@ body::before {
 
             const eligible = creatures.filter(c => canEquipOnCreature(item, c));
             if (creatures.length === 0 || eligible.length === 0) {
-                Swal.fire({
-                    icon: 'error',
-                    title: 'Sem criaturas válidas',
-                    text: creatures.length === 0
+                showNotice(
+                    'Sem criaturas válidas',
+                    creatures.length === 0
                         ? 'Você não tem criaturas em campo para equipar'
                         : 'Nenhuma criatura pode receber este item (slot ocupado ou forma bestial)',
-                    background: '#1a1a2e',
-                    color: '#fff',
-                    confirmButtonColor: '#ffd700'
-                });
+                    'error'
+                );
                 return;
             }
 
@@ -6722,14 +6360,7 @@ body::before {
             selectedItemForEquip = playerData.hand.find(c => c.instance_id === itemId);
             
             if (!selectedItemForEquip) {
-                Swal.fire({
-                    icon: 'error',
-                    title: 'Erro',
-                    text: 'Item não encontrado',
-                    background: '#1a1a2e',
-                    color: '#fff',
-                    confirmButtonColor: '#ffd700'
-                });
+                showNotice('Erro', 'Item não encontrado', 'error');
                 return;
             }
             
@@ -6747,15 +6378,7 @@ body::before {
                     }
                 });
             
-            Swal.fire({
-                title: `🔰 Item selecionado: ${selectedItemForEquip.name}`,
-                text: 'Agora clique em uma criatura em campo para equipar',
-                icon: 'success',
-                timer: 2000,
-                showConfirmButton: false,
-                background: '#1a1a2e',
-                color: '#fff'
-            });
+            showNotice(`🔰 Item selecionado: ${selectedItemForEquip.name}`, 'Agora clique em uma criatura em campo para equipar', 'success');
         };
 
         window.emitEquipItem = function(itemCard, creatureCard, soulCardId) {
