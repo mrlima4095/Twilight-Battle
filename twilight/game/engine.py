@@ -129,6 +129,7 @@ class Game:
             'dead': False,
             'observer': False,
             'spectator': False,
+            'afk': False,
             'free_swap_used': False,
             'first_hit_reduced': False,
             'attacked_this_turn': False,

@@ -326,6 +326,94 @@ def set_creator_spectator(game_id):
     return jsonify({'success': True, 'message': message, **payload})
 
 
+@bp.route('/api/games/<game_id>/afk', methods=['POST'])
+def set_afk_mode(game_id):
+    """Jogador liga/desliga o modo AFK: a IA joga no lugar até ele voltar."""
+    username = get_current_user()
+    if not username:
+        return jsonify({'success': False, 'message': 'Usuário não autenticado'}), 401
+
+    game = games.get(game_id)
+    if not game:
+        return jsonify({'success': False, 'message': 'Jogo não encontrado'}), 404
+
+    if not getattr(game, 'started', False) or getattr(game, 'finished', False):
+        return jsonify({
+            'success': False,
+            'message': 'O modo AFK só pode ser usado durante uma partida em andamento',
+        }), 400
+
+    player = (game.player_data or {}).get(username)
+    if (
+        not player
+        or username not in (game.players or [])
+        or player.get('spectator')
+        or player.get('observer')
+    ):
+        return jsonify({
+            'success': False,
+            'message': 'Apenas jogadores da partida podem ficar AFK',
+        }), 403
+
+    if player.get('is_bot'):
+        return jsonify({'success': False, 'message': 'Bots já jogam sozinhos'}), 400
+
+    data = request.json or {}
+    enabled = _as_bool(data.get('enabled', data.get('afk')), not player.get('afk'))
+    if enabled and player.get('dead'):
+        return jsonify({
+            'success': False,
+            'message': 'Você está morto e não tem mais turnos para jogar',
+        }), 400
+
+    player['afk'] = bool(enabled)
+    game.last_action_at = time.time()
+    if enabled:
+        player['afk_difficulty'] = normalize_bot_difficulty(
+            data.get('difficulty') or player.get('afk_difficulty') or 'normal'
+        )
+
+    display = player.get('name') or username
+    if enabled:
+        message = f'😴 {display} ativou o modo AFK — a IA joga no lugar até voltar.'
+    else:
+        message = f'🎮 {display} voltou e retomou o controle.'
+
+    broadcast_system_message(game_id, message)
+    current = (
+        game.players[game.current_turn]
+        if game.players and 0 <= game.current_turn < len(game.players)
+        else None
+    )
+
+    # Evento já existente no cliente, usado para pedir um game_state novo.
+    socketio.emit('turn_changed', {
+        'game_id': game_id,
+        'new_turn': current,
+        'username': username,
+        'afk': bool(enabled),
+        'forced': False,
+        'message': message,
+    }, room=game_id)
+
+    if enabled and current == username:
+        schedule_bot_turn(game_id, delay=0.4)
+
+    try:
+        from twilight.game.persistence import snapshot_game
+        snapshot_game(game_id)
+    except Exception:
+        pass
+
+    return jsonify({
+        'success': True,
+        'afk': bool(enabled),
+        'message': message,
+        'current_turn': current,
+        'next_turn': current,
+    })
+
+
 @bp.route('/api/games/<game_id>/config', methods=['POST'])
 def update_game_config(game_id):
     """Dono da sala altera vagas e modificadores antes do início."""

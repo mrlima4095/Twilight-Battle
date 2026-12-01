@@ -162,8 +162,9 @@ def enforce_turn_timeout() -> list:
             current = game.players[game.current_turn]
         except (IndexError, KeyError):
             continue
-        # não mexe em turno de bot
-        if (game.player_data.get(current) or {}).get('is_bot'):
+        # não mexe em turno de bot (nem de humano em AFK: a IA está jogando)
+        current_data = game.player_data.get(current) or {}
+        if current_data.get('is_bot') or current_data.get('afk'):
             continue
         try:
             # Timeout também conta como turno concluído para não travar a preparação.
@@ -176,6 +177,12 @@ def enforce_turn_timeout() -> list:
         try:
             from twilight.game.persistence import snapshot_game
             snapshot_game(game_id)
+        except Exception:
+            pass
+        # Se o próximo turno for de bot/AFK, a IA assume na hora.
+        try:
+            from twilight.game.ai import schedule_bot_turn
+            schedule_bot_turn(game_id, delay=0.8)
         except Exception:
             pass
         # Notificação é best-effort: nunca deve impedir a troca de turno.

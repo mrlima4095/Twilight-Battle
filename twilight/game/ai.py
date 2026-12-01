@@ -122,6 +122,20 @@ def is_bot_player(game, username: str) -> bool:
     return bool(pdata.get("is_bot")) or username == TUTORIAL_BOT_NAME
 
 
+def is_ai_controlled(game, username: str) -> bool:
+    """Bots do servidor e humanos em AFK são conduzidos pela IA."""
+    pdata = (game.player_data or {}).get(username) or {}
+    return is_bot_player(game, username) or bool(pdata.get("afk"))
+
+
+def ai_difficulty_for(game, username: str) -> str:
+    """Dificuldade da IA: bots usam a escolhida; AFK humano usa normal."""
+    pdata = (game.player_data or {}).get(username) or {}
+    if is_bot_player(game, username):
+        return normalize_bot_difficulty(pdata.get("bot_difficulty") or "easy")
+    return normalize_bot_difficulty(pdata.get("afk_difficulty") or "normal")
+
+
 def _is_creature(c: Optional[dict]) -> bool:
     return bool(c and c.get("type") == "creature")
 
@@ -899,7 +913,7 @@ def _persist_turn(game_id: str) -> None:
 
 
 def run_bot_turn(game_id: str) -> None:
-    """Executa o turno completo do bot atual (se for bot)."""
+    """Executa o turno completo do jogador controlado pela IA (bot ou AFK)."""
     from twilight.state import games
 
     game = games.get(game_id)
@@ -909,18 +923,41 @@ def run_bot_turn(game_id: str) -> None:
     if not game.players:
         return
 
-    bot = game.players[game.current_turn]
-    if not is_bot_player(game, bot):
+    if not 0 <= game.current_turn < len(game.players):
         return
 
-    diff = normalize_bot_difficulty(
-        (game.player_data.get(bot) or {}).get('bot_difficulty') or 'easy'
-    )
+    actor = game.players[game.current_turn]
+    if not is_ai_controlled(game, actor):
+        return
+
+    # Evita dois turnos de IA simultâneos quando o AFK é alternado ou quando
+    # mais de um agendamento chega para o mesmo jogador.
+    if getattr(game, "_ai_turn_running", False):
+        return
+
+    game._ai_turn_running = True
+    try:
+        _run_ai_turn(game_id, actor)
+    finally:
+        current = games.get(game_id)
+        if current is not None:
+            current._ai_turn_running = False
+
+
+def _run_ai_turn(game_id: str, bot: str) -> None:
+    from twilight.state import games
+
+    game = games.get(game_id)
+    if not game or not game.started or getattr(game, "finished", False):
+        return
+
+    diff = ai_difficulty_for(game, bot)
     cfg = _DIFFICULTY_PLAN[diff]
-    display = (game.player_data.get(bot) or {}).get('name') or bot
+    display = (game.player_data.get(bot) or {}).get("name") or bot
 
     if (game.player_data.get(bot) or {}).get("dead"):
         game.next_turn()
+        game.last_action_at = time.time()
         _emit_action(game, bot, "end_turn", {"success": True}, f"{display} (morto) passa")
         _persist_turn(game_id)
         schedule_bot_turn(game_id)
@@ -934,8 +971,13 @@ def run_bot_turn(game_id: str) -> None:
         game = games.get(game_id)
         if not game or getattr(game, "finished", False):
             return
+        if not game.players or not 0 <= game.current_turn < len(game.players):
+            return
         if game.players[game.current_turn] != bot:
             return
+        # Humano voltou do AFK no meio do turno: devolve o controle na hora.
+        if not is_ai_controlled(game, bot):
+            break
 
         ok, result, log = _run_one_action(game, bot, step)
         if ok and result:
@@ -957,6 +999,9 @@ def run_bot_turn(game_id: str) -> None:
         if step.get("action") == "end_turn":
             break
 
+    game = games.get(game_id)
+    if game is not None:
+        game.last_action_at = time.time()
     _persist_turn(game_id)
 
     # vitória?
@@ -1004,12 +1049,12 @@ def run_bot_turn(game_id: str) -> None:
         _persist_turn(game_id)
         return
 
-    # se o próximo também for bot (raro), continua
+    # se o próximo também for IA (bot ou AFK), continua
     schedule_bot_turn(game_id)
 
 
 def schedule_bot_turn(game_id: str, delay: float = 0.4) -> None:
-    """Agenda turno do bot se for a vez dele."""
+    """Agenda turno da IA se for a vez de um bot ou de um humano em AFK."""
     from twilight.state import games
 
     game = games.get(game_id)
@@ -1018,7 +1063,7 @@ def schedule_bot_turn(game_id: str, delay: float = 0.4) -> None:
     if not game.players:
         return
     current = game.players[game.current_turn]
-    if not is_bot_player(game, current):
+    if not is_ai_controlled(game, current):
         return
 
     def _job():

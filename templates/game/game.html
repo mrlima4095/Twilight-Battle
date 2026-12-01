@@ -152,6 +152,19 @@ body::before {
   transition: .2s;
 }
 #leave-game-btn:hover { filter: brightness(1.08); transform: translateY(-1px); }
+#afk-btn {
+  min-height: 28px;
+  background: linear-gradient(135deg, #6a5acd, #483d8b) !important;
+  color: #fff !important; padding: 5px 10px !important; border: none !important;
+  border-radius: 8px !important; font-weight: 700 !important; cursor: pointer !important;
+  font-family: inherit; box-shadow: 0 6px 18px rgba(106,90,205,.25);
+  transition: .2s;
+}
+#afk-btn:hover { filter: brightness(1.08); transform: translateY(-1px); }
+#afk-btn.afk-active {
+  background: linear-gradient(135deg, #2fbf71, #1f8f55) !important;
+  box-shadow: 0 6px 18px rgba(47,191,113,.3);
+}
 
 /* ── Waiting room ── */
 .waiting-room {
@@ -1078,7 +1091,7 @@ body::before {
   .game-info { gap: 4px; }
   .time-indicator, .turn-indicator, .session-indicator { padding: 3px 6px; font-size: .68rem; }
   .header-actions { order: 2; }
-  #leave-game-btn { padding: 5px 8px !important; font-size: .74rem !important; }
+  #afk-btn, #leave-game-btn { padding: 5px 8px !important; font-size: .74rem !important; }
   .waiting-room { padding: 22px 14px; margin: 16px auto; }
   .lobby-modifiers { grid-template-columns: 1fr; }
   #player-names { max-height: min(34vh, 260px); }
@@ -1216,6 +1229,7 @@ body::before {
       <div id="turn-timer" style="display:none">⏱️ 1:00</div>
     </div>
     <div class="header-actions">
+      <button class="action-btn" id="afk-btn" type="button" style="display:none" title="Deixar um bot jogar no seu lugar">😴 Ficar AFK</button>
       <button class="action-btn" id="leave-game-btn" type="button">🚪 Sair</button>
     </div>
   </div>
@@ -2601,6 +2615,7 @@ body::before {
                 || /não pode ser equipada em/i.test(message)
                 || /não equipa itens|forma bestial/i.test(message)
                 || /carta não encontrada na mão/i.test(message)
+                || /está AFK|modo AFK/i.test(message)
             );
         }
 
@@ -2925,13 +2940,14 @@ body::before {
             if (gameState.current_turn) {
                 const currentPlayerData = gameState.players[gameState.current_turn];
                 const currentPlayerName = currentPlayerData ? currentPlayerData.name : 'Desconhecido';
+                const currentPlayerAfk = !!(currentPlayerData && currentPlayerData.afk);
                 
                 turnIndicator.classList.remove('preparing');
                 if (gameState.first_round) {
-                    turnIndicator.innerHTML = `⏳ Preparação (${gameState.players_acted || 0}/${Object.keys(gameState.players).length} turnos) — Vez de: ${currentPlayerName}`;
+                    turnIndicator.innerHTML = `⏳ Preparação (${gameState.players_acted || 0}/${Object.keys(gameState.players).length} turnos) — Vez de: ${currentPlayerName}${currentPlayerAfk ? ' 😴 AFK' : ''}`;
                     turnIndicator.classList.add('preparing');
                 } else {
-                    turnIndicator.textContent = `Vez de: ${currentPlayerName}`;
+                    turnIndicator.textContent = `Vez de: ${currentPlayerName}${currentPlayerAfk ? ' — 😴 AFK' : ''}`;
                 }
                 
                 // Verificar se é meu turno (comparar com currentUsername)
@@ -2989,11 +3005,81 @@ body::before {
             updateActionButtons();
             showTurnMessage();
         }
+        function currentPlayerIsAfk() {
+            return !!(
+                gameState && gameState.players && gameState.players[currentUsername]
+                && gameState.players[currentUsername].afk
+            );
+        }
+
+        function updateAfkButton() {
+            const btn = document.getElementById('afk-btn');
+            if (!btn) return;
+            const me = gameState && gameState.players
+                ? gameState.players[currentUsername]
+                : null;
+            const visible = !!(
+                gameState && gameState.started && !gameState.finished
+                && me && !me.dead && !me.is_bot && !gameState.is_spectator
+            );
+            btn.style.display = visible ? '' : 'none';
+            if (!visible) return;
+
+            const afk = !!me.afk;
+            btn.textContent = afk ? '🎮 Retomar controle' : '😴 Ficar AFK';
+            btn.classList.toggle('afk-active', afk);
+            btn.title = afk
+                ? 'Voltar a jogar manualmente'
+                : 'Um bot joga no seu lugar enquanto você estiver fora';
+        }
+
+        function setAfkMode(enabled) {
+            const btn = document.getElementById('afk-btn');
+            if (btn) btn.disabled = true;
+
+            fetch(`/api/games/${gameId}/afk`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ enabled: !!enabled })
+            })
+                .then(async (response) => {
+                    let data = {};
+                    try { data = await response.json(); } catch (err) {}
+                    if (!response.ok || !data.success) {
+                        throw new Error(data.message || 'Não foi possível alterar o modo AFK');
+                    }
+                    showActionToast(
+                        data.message || (enabled ? '😴 AFK ativado' : '🎮 Controle retomado'),
+                        enabled ? 'info' : 'success'
+                    );
+                    if (gameState && gameState.players && gameState.players[currentUsername]) {
+                        gameState.players[currentUsername].afk = !!enabled;
+                        updateActionButtons();
+                    }
+                    requestGameState();
+                })
+                .catch((error) => {
+                    Swal.fire({
+                        icon: 'error',
+                        title: 'Modo AFK',
+                        text: error.message || 'Não foi possível alterar o modo AFK',
+                        background: '#1a1a2e',
+                        color: '#fff',
+                        confirmButtonColor: '#ffd700'
+                    });
+                })
+                .finally(() => {
+                    if (btn) btn.disabled = false;
+                });
+        }
+
         function updateActionButtons() {
             const actionButtons = document.querySelectorAll('.action-buttons .action-btn');
             const actionBar = document.querySelector('.action-buttons');
             const deckPile = document.getElementById('deck-pile');
-            const isMyTurn = gameState && gameState.current_turn === currentUsername && !gameState.current_player_dead && gameState.started;
+            const isMyTurn = gameState && gameState.current_turn === currentUsername && !gameState.current_player_dead && gameState.started && !currentPlayerIsAfk();
+
+            updateAfkButton();
 
             if (deckPile) { deckPile.classList.toggle('is-disabled', !isMyTurn); }
             
@@ -3124,9 +3210,13 @@ body::before {
             if (!playerArea) return;
 
             let turnMessage = document.getElementById('turn-message');
-            const waitingFor = gameState && gameState.started && gameState.current_turn && gameState.current_turn !== currentUsername
-                ? (gameState.players[gameState.current_turn]?.name || gameState.current_turn)
+            const waitingPlayer = gameState && gameState.started && gameState.current_turn && gameState.current_turn !== currentUsername
+                ? gameState.players[gameState.current_turn]
                 : null;
+            const waitingFor = waitingPlayer
+                ? (waitingPlayer.name || gameState.current_turn)
+                : null;
+            const waitingAfk = !!(waitingPlayer && waitingPlayer.afk);
 
             if (waitingFor) {
                 if (!turnMessage) {
@@ -3134,7 +3224,7 @@ body::before {
                     turnMessage.id = 'turn-message';
                     playerArea.insertBefore(turnMessage, playerArea.firstChild);
                 }
-                turnMessage.innerHTML = `⏳ Aguardando turno de <strong>${escapeHtml(waitingFor)}</strong>`;
+                turnMessage.innerHTML = `⏳ Aguardando turno de <strong>${escapeHtml(waitingFor)}</strong>${waitingAfk ? ' — 😴 AFK' : ''}`;
                 turnMessage.style.display = 'block';
             } else if (turnMessage) {
                 turnMessage.style.display = 'none';
@@ -4744,6 +4834,10 @@ body::before {
         }
 
         function drawCard() {
+            if (currentPlayerIsAfk()) {
+                showActionToast('Você está AFK — retome o controle para jogar.', 'info');
+                return;
+            }
             if (gameState.current_turn !== currentUsername) {
                 Swal.fire({
                     icon: 'error',
@@ -6024,6 +6118,9 @@ body::before {
                 });
             });
         }
+        document.getElementById('afk-btn').addEventListener('click', function() {
+            setAfkMode(!currentPlayerIsAfk());
+        });
         document.getElementById('leave-game-btn').addEventListener('click', function() {
             Swal.fire({
                 title: 'Sair do jogo?',

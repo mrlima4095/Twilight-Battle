@@ -32,6 +32,7 @@ _VOLATILE_FIELDS = frozenset({
     'socket_to_username',
     'attacker_hand_for_oracle',
     '_last_day_effects_signature',
+    '_ai_turn_running',
 })
 
 
@@ -170,13 +171,12 @@ def restore_games(*, schedule_bots: bool = True) -> dict:
 
 def _reschedule_bots() -> None:
     try:
-        from twilight.game.ai import schedule_bot_turn
+        from twilight.game.ai import is_ai_controlled, schedule_bot_turn
         for game_id, game in list(games.items()):
             if not game.started or game.finished or not game.players:
                 continue
             username = game.players[game.current_turn]
-            player = game.player_data.get(username) or {}
-            if player.get('is_bot') or username == 'mentor':
+            if is_ai_controlled(game, username):
                 schedule_bot_turn(game_id, delay=1.0)
     except Exception:
         logger.exception('Falha ao reagendar turnos de bots restaurados')

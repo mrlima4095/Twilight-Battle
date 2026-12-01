@@ -367,6 +367,7 @@ def handle_get_game_state(data):
                 'runes': game.get_player_runes_count(uname),
                 'dead': player_data.get('dead', False),
                 'observer': player_data.get('observer', False),
+                'afk': bool(player_data.get('afk', False)),
                 'is_bot': bool(player_data.get('is_bot', False)),
                 'bot_difficulty': (
                     (player_data.get('bot_difficulty') or 'normal')
@@ -731,7 +732,16 @@ def handle_player_action(data):
     if game.player_data[username].get('dead', False):
         emit('error', {'message': 'Você está morto e não pode mais realizar ações.'})
         return
-    
+
+    if game.player_data[username].get('afk', False):
+        emit('action_error', {
+            'message': 'Você está AFK. Clique em "Retomar controle" para jogar.',
+            'player_name': username,
+            'action': action,
+            'timestamp': now_sp_str('%H:%M:%S'),
+        })
+        return
+
     if game.players[game.current_turn] != username:
         emit('error', {'message': 'Não é o seu turno'})
         return

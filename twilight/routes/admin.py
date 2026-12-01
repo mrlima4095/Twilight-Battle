@@ -803,8 +803,8 @@ def api_admin_set_turn(admin_username, game_id):
 
     # A IA interna só joga quando alguém chama schedule_bot_turn (o fluxo
     # normal chama no end_turn; o set-turn não chamava → bot ficava parado).
-    from twilight.game.ai import is_bot_player, schedule_bot_turn
-    if is_bot_player(game, target_username):
+    from twilight.game.ai import is_ai_controlled, schedule_bot_turn
+    if is_ai_controlled(game, target_username):
         schedule_bot_turn(game_id, delay=0.8)
 
     return jsonify({'success': True, 'current_turn': target_username})
