@@ -284,11 +284,11 @@ def _plan_equip(game, hand: list, attack: list, defense: list, smart: bool) -> O
 
         def value(pair) -> int:
             item, creature = pair
-            bonus = (
-                int(item.get("attack") or 0)
-                + int(item.get("attack_bonus") or 0)
-                + int(item.get("protection") or 0) // 4
+            attack_value = (
+                0 if item.get("type") == "armor"
+                else int(item.get("attack") or 0) + int(item.get("attack_bonus") or 0)
             )
+            bonus = attack_value + int(item.get("protection") or 0) // 4
             if item.get("id") == "lamina_almas":
                 soul_id = _best_soul_card_id(game)
                 soul = next(

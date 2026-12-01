@@ -2214,13 +2214,14 @@ class Game:
                             val = self.get_weapon_attack_value(player, eq)
                             eq['_applied_attack'] = val
                             gear_atk += val
-                        else:
+                        elif eq.get('type') != 'armor':
+                            # Nenhuma armadura pode aumentar ataque, mesmo em dados antigos.
                             gear_atk += int(eq.get('attack') or 0)
                     gear_hp = sum((eq.get('protection') or 0) + (eq.get('life') or 0) for eq in (card.get('equipped_items') or []))
-                    # Botas de Guerra: +atk se em ataque
+                    # Botas de Guerra não dão mais ataque; só armas podem fazer isso.
                     if base == 'attack_bases':
                         for eq in (card.get('equipped_items') or []):
-                            if eq.get('ability') == 'charge_bonus':
+                            if eq.get('ability') == 'charge_bonus' and eq.get('type') != 'armor':
                                 gear_atk += eq.get('attack_bonus', 0)
                     card['attack'] = target_atk + gear_atk
                     # vida: se mudou de forma, ajusta pro cap da forma (+ gear)
@@ -2618,11 +2619,15 @@ class Game:
             bonus = self.get_weapon_attack_value(player, item_card)
             target_creature['attack'] = target_creature.get('attack', 0) + bonus
             item_card['_applied_attack'] = bonus
-        elif item_card.get('attack'):
+        elif item_card.get('attack') and item_card.get('type') != 'armor':
             target_creature['attack'] = target_creature.get('attack', 0) + item_card['attack']
             item_card['_applied_attack'] = int(item_card['attack'])
-        if item_card.get('attack_bonus') and item_card.get('ability') == 'charge_bonus':
-            # Botas de Guerra: bônus só em ataque
+        if (
+            item_card.get('attack_bonus')
+            and item_card.get('ability') == 'charge_bonus'
+            and item_card.get('type') != 'armor'
+        ):
+            # Charge bonus é coisa de arma; armaduras nunca aumentam ataque.
             if creature_location and creature_location[0] == 'attack_bases':
                 bonus = int(item_card.get('attack_bonus', 0))
                 target_creature['attack'] = target_creature.get('attack', 0) + bonus
@@ -2713,9 +2718,14 @@ class Game:
         else:
             attack_bonus = int(item.get('attack') or 0)
 
+        # Armaduras nunca devem devolver ataque ao serem desequipadas.
+        if item.get('type') == 'armor':
+            attack_bonus = 0
+
         charge_bonus = 0
         if (
             item.get('ability') == 'charge_bonus'
+            and item.get('type') != 'armor'
             and creature_location
             and creature_location[0] == 'attack_bases'
         ):

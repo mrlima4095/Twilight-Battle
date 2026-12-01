@@ -63,6 +63,25 @@ def test_nao_permite_duplicar_armaduras_no_mesmo_slot_mas_aceita_slots_diferente
     assert len(creature['equipped_items']) == 3
 
 
+def test_armadura_nunca_aumenta_ataque_mesmo_com_campos_antigos():
+    g = _game()
+    creature = _creature('elfo')
+    base_attack = creature['attack']
+    item = _card('botas_crepusculo', 'b1')
+    # Dados antigos poderiam ter campos de ataque; o motor deve ignorá-los.
+    item['attack'] = 80
+    item['attack_bonus'] = 50
+    item['ability'] = 'charge_bonus'
+    g.player_data['alice']['hand'].append(item)
+    g.player_data['alice']['attack_bases'][0] = creature
+
+    assert g.equip_item_to_creature('alice', 'b1', creature['instance_id'])['success'] is True
+    assert creature['attack'] == base_attack
+
+    g.unequip_item_from_creature('alice', 'b1', creature['instance_id'])
+    assert creature['attack'] == base_attack
+
+
 def test_nao_permite_duplicar_armas():
     g = _game()
     creature = _creature()

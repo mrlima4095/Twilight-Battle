@@ -740,7 +740,11 @@ def test_kit_medico_usa_player_action_sem_mago_e_sem_novo_evento():
     assert "if (spellId === 'kit_medico') {" in html
     assert 'window.selectKitMedicoTarget = function(spellId)' in html
     assert 'window.selectKitMedicoCreature = function(spellId, instanceId)' in html
-    assert "target_card_id: instanceId" in html
+    assert 'function isKitMedicoCard(card)' in html
+    assert 'function isKitMedicoValidTarget(card)' in html
+    assert 'if (isKitMedicoCard(card))' in html
+    assert 'emitKitMedicoSpell(state.card.instance_id || state.card.id, target)' in html
+    assert "target_card_id: creatureCard.instance_id" in html
     assert "action: 'cast_spell'" in html
     assert "'lobisomem_crepusculo', 'zumbi', 'vampiro'," in html
     assert "socket.on('action_success'" in html

@@ -222,3 +222,12 @@ def test_conjuntos_de_armadura_estao_completos():
     assert CARDS['kit_medico']['count'] == 60
     assert all(CARDS[card_id].get('daylight_protect')
                for card_id in expected['crepusculo'])
+
+
+def test_nenhuma_armadura_da_poder_de_ataque():
+    for card_id, card in CARDS.items():
+        if card.get('type') != 'armor':
+            continue
+        assert not card.get('attack'), card_id
+        assert not card.get('attack_bonus'), card_id
+        assert card.get('ability') != 'charge_bonus', card_id

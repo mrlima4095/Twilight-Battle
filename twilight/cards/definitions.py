@@ -463,9 +463,7 @@ CARDS = {
         "slot": "boots",
         "protection": 120,
         "count": 16,
-        "ability": "charge_bonus",
-        "attack_bonus": 40,
-        "description": "Equipado em uma criatura em ATAQUE: +120 vida e +40 ataque. Na mão não protege."
+        "description": "Equipado em uma criatura: +120 vida. Na mão não protege."
     },
     "manto_eclipse": {
         "id": "manto_eclipse",
@@ -519,11 +517,10 @@ CARDS = {
         "type": "armor",
         "slot": "boots",
         "protection": 120,
-        "attack": 80,
         "count": 12,
         "daylight_protect": True,
         "armor_set": "crepusculo",
-        "description": "Slot botas. Equipado na criatura: +120 vida, +80 ataque e proteção solar. Peça da Armadura do Crepúsculo."
+        "description": "Slot botas. Equipado na criatura: +120 vida e proteção solar. Peça da Armadura do Crepúsculo."
     },
 
     # Lobisomem

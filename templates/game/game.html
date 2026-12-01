@@ -3633,7 +3633,18 @@ body::before {
                 slot.dataset.dragSuppressClick = '1';
                 setTimeout(() => { delete slot.dataset.dragSuppressClick; }, 350);
             }
-            if (slot && isEquippableCard(state.card)) {
+            if (slot && isKitMedicoCard(state.card)) {
+                const target = getOwnBaseCard(slot);
+                if (target && isKitMedicoValidTarget(target)) {
+                    emitKitMedicoSpell(state.card.instance_id || state.card.id, target);
+                } else {
+                    showNotice(
+                        'Alvo inválido',
+                        'O Kit Médico só cura criaturas vivas suas em campo.',
+                        'error'
+                    );
+                }
+            } else if (slot && isEquippableCard(state.card)) {
                 const target = getOwnBaseCard(slot);
                 if (target) equipDraggedItemToCreature(state.card, target);
             } else if (slot && canDropCardOnBase(state.card, slot.dataset.type)) {
@@ -3659,8 +3670,40 @@ body::before {
                 && c.instance_id && c.instance_id === slot.dataset.instanceId) || null;
         }
 
+        // Kit Médico: arraste da mão até uma criatura viva do próprio campo.
+        // A validação espelha o motor (KIT_MEDICO_INVALID_TARGET_IDS).
+        const KIT_MEDICO_INVALID_IDS = new Set([
+            'dragao', 'leviatan', 'apofis', 'fenix', 'medusa',
+            'lobisomem_crepusculo', 'zumbi', 'vampiro',
+            'vampiro_wers', 'vampiro_tayler'
+        ]);
+        function isKitMedicoCard(card) {
+            return !!card && card.id === 'kit_medico';
+        }
+        function isKitMedicoValidTarget(card) {
+            return !!card && card.type === 'creature' && !KIT_MEDICO_INVALID_IDS.has(card.id);
+        }
+        function emitKitMedicoSpell(spellId, creatureCard) {
+            if (!spellId || !creatureCard || !creatureCard.instance_id) {
+                showNotice('Alvo inválido', 'Escolha uma criatura sua em campo para curar.', 'error');
+                return;
+            }
+            socket.emit('player_action', {
+                game_id: gameId,
+                action: 'cast_spell',
+                params: {
+                    spell_id: spellId,
+                    target_card_id: creatureCard.instance_id
+                }
+            });
+        }
+
         function canDropCardOnSlot(card, slot) {
             if (!card || !slot) return false;
+            if (isKitMedicoCard(card)) {
+                const target = getOwnBaseCard(slot);
+                return !!(target && isKitMedicoValidTarget(target));
+            }
             if (isEquippableCard(card)) {
                 const target = getOwnBaseCard(slot);
                 return !!(target && canEquipOnCreature(card, target));
@@ -5985,27 +6028,22 @@ body::before {
         // Mesmo fluxo player_action/cast_spell — nenhum evento Socket.IO novo.
         window.selectKitMedicoCreature = function(spellId, instanceId) {
             Swal.close();
-            socket.emit('player_action', {
-                game_id: gameId,
-                action: 'cast_spell',
-                params: {
-                    spell_id: spellId,
-                    target_card_id: instanceId
-                }
-            });
+            const playerData = gameState.players[currentUsername] || {};
+            const creature = [...(playerData.attack_bases || []), ...(playerData.defense_bases || [])]
+                .find(card => card && card.instance_id === instanceId);
+            if (!isKitMedicoValidTarget(creature)) {
+                showNotice('Alvo inválido', 'O Kit Médico só cura criaturas vivas suas em campo.', 'error');
+                return;
+            }
+            emitKitMedicoSpell(spellId, creature);
         };
         window.selectKitMedicoTarget = function(spellId) {
             Swal.close();
-            const invalidIds = new Set([
-                'dragao', 'leviatan', 'apofis', 'fenix', 'medusa',
-                'lobisomem_crepusculo', 'zumbi', 'vampiro',
-                'vampiro_wers', 'vampiro_tayler'
-            ]);
             const playerData = gameState.players[currentUsername] || {};
             const targets = [];
             for (const base of ['attack_bases', 'defense_bases']) {
                 (playerData[base] || []).forEach((card) => {
-                    if (!card || card.type !== 'creature' || invalidIds.has(card.id)) return;
+                    if (!isKitMedicoValidTarget(card)) return;
                     targets.push({
                         id: card.instance_id,
                         name: card.name || card.id,
