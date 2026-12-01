@@ -26,6 +26,53 @@ def _creature(instance_id):
     }
 
 
+def test_mao_inicial_garante_uma_criatura_mesmo_com_topo_sem_criaturas():
+    """Mão inicial não pode começar sem criatura por azar de draw."""
+    g = Game('TGAME-INIT', 'alice')
+    g.starting_hand_size = 5
+    criaturas = [_creature(f'c{i}') for i in range(3)]
+    runas = [
+        {'instance_id': f'r{i}', 'id': 'runa', 'name': 'Runa', 'type': 'rune'}
+        for i in range(20)
+    ]
+    # deck.pop() tira do fim: sem a garantia a mão seria só runas.
+    g.deck = criaturas + runas
+
+    g.add_player('s1', 'alice')
+
+    hand = g.player_data['alice']['hand']
+    assert len(hand) == 5
+    assert sum(card['type'] == 'creature' for card in hand) == 1
+    assert len(g.deck) == 18
+    assert any(card['type'] == 'creature' for card in g.deck)
+
+
+def test_mao_inicial_sem_criatura_no_baralho_nao_quebra():
+    g = Game('TGAME-NOCRIT', 'alice')
+    g.deck = [
+        {'instance_id': f'r{i}', 'id': 'runa', 'name': 'Runa', 'type': 'rune'}
+        for i in range(10)
+    ]
+
+    g.add_player('s1', 'alice')
+
+    hand = g.player_data['alice']['hand']
+    assert len(hand) == 5
+    assert all(card['type'] == 'rune' for card in hand)
+
+
+def test_modificadores_de_mao_respeitam_tamanho_e_garantia():
+    vazia = Game('TGAME-EMPTY', 'empty_host', config={'modifiers': ['empty_hand']})
+    vazia.add_player('s-empty', 'empty_host')
+    assert vazia.player_data['empty_host']['hand'] == []
+
+    grande = Game('TGAME-BIG', 'big_host', config={'modifiers': ['big_hand']})
+    grande.add_player('s-big', 'big_host')
+    hand = grande.player_data['big_host']['hand']
+    assert len(hand) == 8
+    assert any(card['type'] == 'creature' for card in hand)
+
+
 def test_play_card_occupied_position_keeps_card():
     """Jogada para posição ocupada falha SEM perder a carta da mão."""
     g = _game()

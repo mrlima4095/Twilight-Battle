@@ -92,13 +92,29 @@ class Game:
                 return socket_id
         return None
     
+    def _draw_initial_hand(self):
+        """Mão inicial com pelo menos uma criatura, se o baralho ainda tiver uma."""
+        hand = []
+        hand_size = getattr(self, 'starting_hand_size', 5)
+        if hand_size <= 0 or not self.deck:
+            return hand
+
+        # deck.pop() retira do fim; procura a criatura mais próxima do topo.
+        creature_index = next(
+            (index for index in range(len(self.deck) - 1, -1, -1)
+             if self.deck[index].get('type') == 'creature'),
+            None
+        )
+        if creature_index is not None:
+            hand.append(self.deck.pop(creature_index))
+
+        while len(hand) < hand_size and self.deck:
+            hand.append(self.deck.pop())
+        return hand
+
     def _make_player_state(self, username, socket_id=None, deal_hand=True):
         """Estado limpo de um jogador (lobby / rematch)."""
-        hand = []
-        if deal_hand:
-            for _ in range(getattr(self, 'starting_hand_size', 5)):
-                if self.deck:
-                    hand.append(self.deck.pop())
+        hand = self._draw_initial_hand() if deal_hand else []
 
         atk_n = getattr(self, 'attack_slot_count', 3)
         def_n = getattr(self, 'defense_slot_count', 6)
