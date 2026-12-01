@@ -605,10 +605,16 @@ body::before {
 .card-art {
   display: block; width: 1.9rem; height: 1.9rem; object-fit: contain;
   filter: drop-shadow(0 3px 4px rgba(0,0,0,.7));
+  pointer-events: none; user-select: none; -webkit-user-select: none; -webkit-user-drag: none;
 }
 .base-slot .card-art { width: 1.75rem; height: 1.75rem; }
 .card .card-art { width: 2.25rem; height: 2.25rem; }
+.card-art.card-art-modal {
+  width: 112px; height: 112px; margin: 0 auto 10px;
+  filter: drop-shadow(0 6px 10px rgba(0,0,0,.75));
+}
 .card-art-fallback { line-height: 1; }
+.card-art-fallback.card-art-modal { display: block; font-size: 72px; margin-bottom: 10px; }
 .card-art-fallback[hidden] { display: none; }
 .card .card-name {
   font-weight: 700; font-size: .74rem; color: var(--text); line-height: 1.2;
@@ -3929,15 +3935,17 @@ body::before {
 
         // Toda carta tenta a arte pelo id. Se o JPEG ainda não existir,
         // o.onerror mostra o emoji; névoa e "???" nunca revelam arte.
-        function getCardArtHtml(card) {
+        function getCardArtHtml(card, extraClass = '') {
             const emoji = getCardEmoji(card);
             const id = ((card && card.id) || '').toLowerCase();
+            const artClass = ['card-art', extraClass].filter(Boolean).join(' ');
+            const fallbackClass = ['card-art-fallback', extraClass].filter(Boolean).join(' ');
             if (!card || !id || card.fog || card.name === '???') {
-                return `<span class="card-art-fallback">${emoji}</span>`;
+                return `<span class="${fallbackClass}">${emoji}</span>`;
             }
-            return `<img class="card-art" src="/static/cards/${id}.jpg" alt="" loading="lazy" `
+            return `<img class="${artClass}" src="/static/cards/${id}.jpg" alt="" loading="lazy" draggable="false" `
                  + `onerror="this.style.display='none';this.nextElementSibling.hidden=false">`
-                 + `<span class="card-art-fallback" hidden>${emoji}</span>`;
+                 + `<span class="${fallbackClass}" hidden>${emoji}</span>`;
         }
 
         function getTypeIcon(type) {
@@ -4020,6 +4028,11 @@ body::before {
             if (menu.style.display === 'block' && !menu.contains(evt.target)) {
                 hideCardActionMenu();
             }
+        });
+        // O navegador não pode arrastar a imagem sozinha (isso abre o JPEG em outra aba).
+        // O arraste da carta é feito via Pointer Events no elemento .card como um todo.
+        document.addEventListener('dragstart', (evt) => {
+            if (evt.target && evt.target.tagName === 'IMG') evt.preventDefault();
         });
         document.addEventListener('keydown', (evt) => {
             // Atalhos de mesa: Q compra, W abre o cemitério, E escolhe o alvo, B alterna AFK e T abre/oculta o chat.
@@ -4283,6 +4296,7 @@ body::before {
             const lifeMax = card.original_life != null ? ` / ${esc(card.original_life)}` : '';
             const attack = card.attack != null ? esc(card.attack) : '—';
             const protection = card.protection != null ? esc(card.protection) : '—';
+            const modalArt = getCardArtHtml(card, 'card-art-modal');
 
             const items = Array.isArray(card.equipped_items) ? card.equipped_items : [];
             const equippedHtml = items.length
@@ -4391,6 +4405,7 @@ body::before {
                 title: esc(card.name || 'Carta'),
                 html: `
                     <div style="text-align:left;color:#fff;line-height:1.5;">
+                        <div style="text-align:center;margin:4px 0 10px;">${modalArt}</div>
                         <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;">
                             <span style="padding:3px 9px;border-radius:999px;background:rgba(255,255,255,.07);font-size:.82rem;">👤 ${owner}</span>
                             <span style="padding:3px 9px;border-radius:999px;background:rgba(255,255,255,.07);font-size:.82rem;">📍 ${base} #${index + 1}</span>

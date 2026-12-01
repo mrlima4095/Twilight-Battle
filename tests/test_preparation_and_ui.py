@@ -602,7 +602,7 @@ def test_cartas_tem_arte_jpg_com_fallback_para_emoji():
     spectate = (ROOT / 'templates' / 'game' / 'spectate.html').read_text()
     sw = (ROOT / 'static' / 'sw.js').read_text()
 
-    assert "function getCardArtHtml(card)" in game
+    assert "function getCardArtHtml(card, extraClass = '')" in game
     assert '<div class="slot-emoji">${art}</div>' in game
     assert '<div class="card-emoji">${art}</div>' in game
     assert "function getSpectatorArtHtml(card)" in spectate
@@ -621,6 +621,14 @@ def test_cartas_tem_arte_jpg_com_fallback_para_emoji():
     assert 'src="/static/cards/${id}.jpg"' in spectate
     for card_id in card_ids:
         assert f"'/static/cards/{card_id}.jpg'" in sw
+
+    # A arte nunca inicia o drag nativo: quem arrasta é a carta inteira.
+    assert 'draggable="false"' in game
+    assert '-webkit-user-drag: none;' in game
+    assert "if (evt.target && evt.target.tagName === 'IMG') evt.preventDefault();" in game
+    assert "const modalArt = getCardArtHtml(card, 'card-art-modal');" in game
+    assert '<div style="text-align:center;margin:4px 0 10px;">${modalArt}</div>' in game
+    assert '.card-art.card-art-modal {' in game
 
 
 def test_trocas_de_posicao_sao_ilimitadas_no_mesmo_turno():
