@@ -2931,25 +2931,36 @@ body::before {
             );
         }
 
-        function updateAfkButton() {
-            const btn = document.getElementById('afk-btn');
-            if (!btn) return;
+        function canUseAfkButton() {
             const me = gameState && gameState.players
                 ? gameState.players[currentUsername]
                 : null;
-            const visible = !!(
+            return !!(
                 gameState && gameState.started && !gameState.finished
                 && me && !me.dead && !me.is_bot && !gameState.is_spectator
             );
+        }
+
+        function updateAfkButton() {
+            const btn = document.getElementById('afk-btn');
+            if (!btn) return;
+            const visible = canUseAfkButton();
             btn.style.display = visible ? '' : 'none';
             if (!visible) return;
 
-            const afk = !!me.afk;
+            const afk = !!currentPlayerIsAfk();
             btn.textContent = afk ? '🎮 Retomar controle' : '😴 Ficar AFK';
             btn.classList.toggle('afk-active', afk);
-            btn.title = afk
+            btn.title = (afk
                 ? 'Voltar a jogar manualmente'
-                : 'Um bot joga no seu lugar enquanto você estiver fora';
+                : 'Um bot joga no seu lugar enquanto você estiver fora') + ' · Atalho: B';
+        }
+
+        function toggleAfkMode() {
+            if (!canUseAfkButton()) return;
+            const btn = document.getElementById('afk-btn');
+            if (btn && btn.disabled) return;
+            setAfkMode(!currentPlayerIsAfk());
         }
 
         function setAfkMode(enabled) {
@@ -4011,7 +4022,7 @@ body::before {
             }
         });
         document.addEventListener('keydown', (evt) => {
-            // Atalhos de mesa: Q compra, W abre o cemitério, E escolhe o alvo e T abre/oculta o chat.
+            // Atalhos de mesa: Q compra, W abre o cemitério, E escolhe o alvo, B alterna AFK e T abre/oculta o chat.
             // Não disparam enquanto o jogador digita, usa modificadores ou há modal.
             const focused = document.activeElement;
             const typing = focused && (
@@ -4030,6 +4041,7 @@ body::before {
                 if (key === 'q') { evt.preventDefault(); if (gameState) drawCard(); return; }
                 if (key === 'w') { evt.preventDefault(); showGraveyard(); return; }
                 if (key === 'e') { evt.preventDefault(); showAttackTargetMenu(); return; }
+                if (key === 'b') { evt.preventDefault(); toggleAfkMode(); return; }
                 if (key === 't') { evt.preventDefault(); toggleChatMinimize(); return; }
             }
 
@@ -5882,9 +5894,7 @@ body::before {
                 });
             });
         }
-        document.getElementById('afk-btn').addEventListener('click', function() {
-            setAfkMode(!currentPlayerIsAfk());
-        });
+        document.getElementById('afk-btn').addEventListener('click', toggleAfkMode);
         document.getElementById('leave-game-btn').addEventListener('click', function() {
             Swal.fire({
                 title: 'Sair do jogo?',

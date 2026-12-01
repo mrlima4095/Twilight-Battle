@@ -521,7 +521,7 @@ def test_descricoes_das_mecanicas_estao_atualizadas():
     assert 'quantas vezes quiser no mesmo turno' in game_html
 
 
-def test_atalhos_q_w_e_t_compram_abrem_cemiterio_escolhem_alvo_e_alternam_chat():
+def test_atalhos_q_w_e_b_t_compram_abrem_cemiterio_escolhem_alvo_alternam_afk_e_alternam_chat():
     html = (ROOT / 'templates' / 'game' / 'game.html').read_text()
     help_html = (ROOT / 'templates' / 'game' / 'docs' / 'help.html').read_text()
     rules_html = (ROOT / 'templates' / 'game' / 'docs' / 'rules.html').read_text()
@@ -529,6 +529,7 @@ def test_atalhos_q_w_e_t_compram_abrem_cemiterio_escolhem_alvo_e_alternam_chat()
     assert "if (key === 'q') { evt.preventDefault(); if (gameState) drawCard(); return; }" in html
     assert "if (key === 'w') { evt.preventDefault(); showGraveyard(); return; }" in html
     assert "if (key === 'e') { evt.preventDefault(); showAttackTargetMenu(); return; }" in html
+    assert "if (key === 'b') { evt.preventDefault(); toggleAfkMode(); return; }" in html
     assert "if (key === 't') { evt.preventDefault(); toggleChatMinimize(); return; }" in html
     assert "['INPUT', 'TEXTAREA', 'SELECT'].includes(focused.tagName)" in html
     assert "swal2-popup:not(.swal2-toast)" in html
@@ -538,11 +539,23 @@ def test_atalhos_q_w_e_t_compram_abrem_cemiterio_escolhem_alvo_e_alternam_chat()
     assert 'title="Atalho: W"' in html
     assert 'title="Atalho: T"' in html
     assert "· Atalho: E" in html
+    assert "· Atalho: B" in html
     assert '<kbd>Q</kbd> compra carta' in help_html
     assert '<kbd>W</kbd> abre o cemitério' in help_html
     assert '<kbd>E</kbd> escolhe o alvo do ataque' in help_html
+    assert '<kbd>B</kbd> alterna o modo AFK' in help_html
     assert '<kbd>T</kbd> abre/oculta o chat' in help_html
     assert '<code>E</code> abre a lista de oponentes vivos' in rules_html
+    assert '<code>B</code>' in rules_html
+
+    afk = html.split('function canUseAfkButton() {', 1)[1]
+    afk = afk.split('function setAfkMode(enabled) {', 1)[0]
+    assert 'gameState.started && !gameState.finished' in afk
+    assert '!me.dead && !me.is_bot && !gameState.is_spectator' in afk
+    assert 'function toggleAfkMode() {' in html
+    assert 'if (btn && btn.disabled) return;' in html
+    assert 'setAfkMode(!currentPlayerIsAfk());' in html
+    assert "getElementById('afk-btn').addEventListener('click', toggleAfkMode);" in html
 
     menu = html.split('function showAttackTargetMenu() {', 1)[1]
     menu = menu.split('function selectTarget(targetUsername) {', 1)[0]
