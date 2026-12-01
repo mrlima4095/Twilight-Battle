@@ -3375,7 +3375,7 @@ body::before {
                     <div class="bases-row" id="opp-defense-${playerId}"></div>
                 </div>
                 <button class="action-btn" onclick="selectTarget('${playerId}')"
-                        title="${jaAtacou ? 'Você já atacou neste turno' : 'Atacar neste turno'}"
+                        title="${jaAtacou ? 'Você já atacou neste turno' : 'Atacar neste turno'} · Atalho: E"
                         ${gameState.current_turn !== currentUsername || jaAtacou ? 'disabled' : ''}>
                     ⚔️ Atacar
                 </button>
@@ -4115,7 +4115,7 @@ body::before {
             }
         });
         document.addEventListener('keydown', (evt) => {
-            // Atalhos de mesa: Q compra, W abre o cemitério e T abre/oculta o chat.
+            // Atalhos de mesa: Q compra, W abre o cemitério, E escolhe o alvo e T abre/oculta o chat.
             // Não disparam enquanto o jogador digita, usa modificadores ou há modal.
             const focused = document.activeElement;
             const typing = focused && (
@@ -4133,6 +4133,7 @@ body::before {
                 const key = (evt.key || '').toLowerCase();
                 if (key === 'q') { evt.preventDefault(); if (gameState) drawCard(); return; }
                 if (key === 'w') { evt.preventDefault(); showGraveyard(); return; }
+                if (key === 'e') { evt.preventDefault(); showAttackTargetMenu(); return; }
                 if (key === 't') { evt.preventDefault(); toggleChatMinimize(); return; }
             }
 
@@ -4736,7 +4737,75 @@ body::before {
                 actionMode = null;
             }
         }
+        // E abre um menu com os oponentes vivos; a confirmação continua em selectTarget.
+        function showAttackTargetMenu() {
+            if (!gameState || !gameState.players) return;
+
+            if (currentPlayerIsAfk()) {
+                showActionToast('Você está AFK — retome o controle para jogar.', 'info');
+                return;
+            }
+            if (gameState.current_turn !== currentUsername) {
+                showActionToast('Não é seu turno!', 'info');
+                return;
+            }
+            const meData = gameState.players[currentUsername] || {};
+            if (meData.attacked_this_turn) {
+                showActionToast('Você já atacou neste turno', 'info');
+                return;
+            }
+
+            const hasAttackCards = (meData.attack_bases || []).some(
+                card => card && card.type === 'creature'
+            );
+            if (!hasAttackCards) {
+                showActionToast('Você precisa de criaturas em posição de ataque', 'warning');
+                return;
+            }
+            if (gameState.attacks_blocked || gameState.first_round) {
+                showActionToast('Ataques bloqueados na primeira rodada', 'info');
+                return;
+            }
+
+            const targets = Object.entries(gameState.players)
+                .filter(([targetId, data]) => targetId !== currentUsername && data && !data.dead)
+                .map(([targetId, data]) => [
+                    targetId,
+                    `${data.name || targetId} · ❤️ ${Number(data.life) || 0}`
+                ]);
+            if (!targets.length) {
+                showActionToast('Não há oponentes vivos para atacar', 'info');
+                return;
+            }
+
+            const inputOptions = targets.reduce((options, [targetId, label]) => {
+                options[targetId] = label;
+                return options;
+            }, {});
+
+            Swal.fire({
+                title: '⚔️ Escolha o alvo',
+                text: 'Selecione um oponente para atacar:',
+                input: 'radio',
+                inputOptions,
+                inputValidator: (value) => !value && 'Escolha um oponente',
+                showCancelButton: true,
+                confirmButtonText: '⚔️ Atacar',
+                cancelButtonText: 'Cancelar',
+                confirmButtonColor: '#ff4444',
+                cancelButtonColor: '#3085d6',
+                background: '#1a1a2e',
+                color: '#fff'
+            }).then((result) => {
+                if (result.isConfirmed && result.value) selectTarget(result.value);
+            });
+        }
+
         function selectTarget(targetUsername) {
+            if (currentPlayerIsAfk()) {
+                showActionToast('Você está AFK — retome o controle para jogar.', 'info');
+                return;
+            }
             if (gameState.current_turn !== currentUsername) {
                 Swal.fire({
                     icon: 'error',
@@ -4793,7 +4862,7 @@ body::before {
             }
             
             // Verificar se é a primeira rodada
-            if (gameState.first_round) {
+            if (gameState.attacks_blocked || gameState.first_round) {
                 Swal.fire({
                     icon: 'info',
                     title: '🛡️ Primeira Rodada',

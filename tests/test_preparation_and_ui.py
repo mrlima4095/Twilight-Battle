@@ -482,12 +482,14 @@ def test_descricoes_das_mecanicas_estao_atualizadas():
     assert 'quantas vezes quiser no mesmo turno' in game_html
 
 
-def test_atalhos_q_w_t_compram_abrem_cemiterio_e_alternam_chat():
+def test_atalhos_q_w_e_t_compram_abrem_cemiterio_escolhem_alvo_e_alternam_chat():
     html = (ROOT / 'templates' / 'game' / 'game.html').read_text()
     help_html = (ROOT / 'templates' / 'game' / 'docs' / 'help.html').read_text()
+    rules_html = (ROOT / 'templates' / 'game' / 'docs' / 'rules.html').read_text()
 
     assert "if (key === 'q') { evt.preventDefault(); if (gameState) drawCard(); return; }" in html
     assert "if (key === 'w') { evt.preventDefault(); showGraveyard(); return; }" in html
+    assert "if (key === 'e') { evt.preventDefault(); showAttackTargetMenu(); return; }" in html
     assert "if (key === 't') { evt.preventDefault(); toggleChatMinimize(); return; }" in html
     assert "['INPUT', 'TEXTAREA', 'SELECT'].includes(focused.tagName)" in html
     assert "swal2-popup:not(.swal2-toast)" in html
@@ -496,9 +498,24 @@ def test_atalhos_q_w_t_compram_abrem_cemiterio_e_alternam_chat():
     assert 'title="Atalho: Q"' in html
     assert 'title="Atalho: W"' in html
     assert 'title="Atalho: T"' in html
+    assert "· Atalho: E" in html
     assert '<kbd>Q</kbd> compra carta' in help_html
     assert '<kbd>W</kbd> abre o cemitério' in help_html
+    assert '<kbd>E</kbd> escolhe o alvo do ataque' in help_html
     assert '<kbd>T</kbd> abre/oculta o chat' in help_html
+    assert '<code>E</code> abre a lista de oponentes vivos' in rules_html
+
+    menu = html.split('function showAttackTargetMenu() {', 1)[1]
+    menu = menu.split('function selectTarget(targetUsername) {', 1)[0]
+    assert 'if (currentPlayerIsAfk()) {' in menu
+    assert 'if (gameState.attacks_blocked || gameState.first_round) {' in menu
+    assert "targetId !== currentUsername && data && !data.dead" in menu
+    assert "input: 'radio'" in menu
+    assert "inputValidator: (value) => !value && 'Escolha um oponente'" in menu
+    assert 'if (result.isConfirmed && result.value) selectTarget(result.value);' in menu
+
+    select_target = html.split('function selectTarget(targetUsername) {', 1)[1]
+    assert 'if (currentPlayerIsAfk()) {' in select_target.split('const targetData', 1)[0]
 
 
 def test_dados_de_defesa_ficam_visiveis_por_mais_tempo():
