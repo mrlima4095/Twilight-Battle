@@ -759,6 +759,9 @@ def test_ouro_visivel_e_transferencia_usa_player_action():
     assert 'id="player-gold-stat"' in html
     assert "onclick=\"openGoldTransferModal()\"" in html
     assert 'id="transfer-gold-btn"' not in html
+    assert 'gold-transfer-popup' in html
+    assert 'class="gold-transfer"' in html
+    assert 'id="gold-amount"' in html
     assert 'function openGoldTransferModal()' in html
     assert "action: 'transfer_gold'" in html
 

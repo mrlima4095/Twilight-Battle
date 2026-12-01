@@ -399,6 +399,72 @@ body::before {
   background: rgba(240,193,75,.16); border-color: rgba(240,193,75,.65); outline: none;
 }
 
+/* 🪙 Modal de transferência de ouro */
+.gold-transfer-popup {
+  border: 1px solid rgba(240,193,75,.35);
+  border-radius: 18px;
+}
+.gold-transfer-popup .swal2-title {
+  font-size: 1.35rem; font-weight: 800; padding: 0;
+}
+.gold-transfer-popup .swal2-html-container {
+  margin: .85rem 0 0; padding: 0; overflow: visible;
+}
+.gold-transfer { display: flex; flex-direction: column; gap: 14px; text-align: left; }
+.gold-transfer-balance {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 12px 14px; border-radius: 12px;
+  background: rgba(240,193,75,.1); border: 1px solid rgba(240,193,75,.32);
+}
+.gold-transfer-balance span {
+  font-size: .78rem; font-weight: 700; letter-spacing: .05em;
+  text-transform: uppercase; color: #c7d2e2;
+}
+.gold-transfer-balance strong { font-size: 1.2rem; color: var(--gold); }
+.gold-transfer-field { display: flex; flex-direction: column; gap: 6px; }
+.gold-transfer-field > span { font-size: .82rem; font-weight: 700; color: #c7d2e2; }
+.gold-transfer-field select,
+.gold-transfer-field input {
+  box-sizing: border-box; width: 100%; margin: 0;
+  padding: 11px 12px; border-radius: 10px; font: inherit; font-size: 1rem;
+  color: #fff; background: #131328;
+  border: 1px solid rgba(240,193,75,.4);
+  box-shadow: none;
+}
+.gold-transfer-field select {
+  -webkit-appearance: none; appearance: none; cursor: pointer;
+  padding-right: 34px;
+  background-image:
+    linear-gradient(45deg, transparent 50%, var(--gold) 50%),
+    linear-gradient(135deg, var(--gold) 50%, transparent 50%);
+  background-position: calc(100% - 18px) calc(50% - 2px), calc(100% - 12px) calc(50% - 2px);
+  background-size: 6px 6px, 6px 6px;
+  background-repeat: no-repeat;
+}
+.gold-transfer-field select option { background: #131328; color: #fff; }
+.gold-transfer-field select:focus,
+.gold-transfer-field input:focus {
+  outline: none; border-color: var(--gold);
+  box-shadow: 0 0 0 3px rgba(240,193,75,.18);
+}
+.gold-transfer-hint { margin: 0; text-align: center; font-size: .76rem; color: #8b97a8; }
+.gold-transfer-popup .swal2-actions { width: 100%; gap: 10px; margin-top: 1.1rem; }
+.gold-transfer-popup .swal2-confirm,
+.gold-transfer-popup .swal2-cancel {
+  flex: 1 1 0; margin: 0; padding: 11px 16px; border-radius: 10px;
+  font-size: .92rem; font-weight: 800;
+  transition: filter .15s ease, background .15s ease;
+}
+.gold-transfer-popup .swal2-confirm {
+  background: linear-gradient(120deg, #ffd76a, var(--gold));
+  color: #2a1d00 !important;
+}
+.gold-transfer-popup .swal2-confirm:hover { filter: brightness(1.06); }
+.gold-transfer-popup .swal2-cancel {
+  background: rgba(255,255,255,.08); color: #e2e8f0 !important;
+}
+.gold-transfer-popup .swal2-cancel:hover { background: rgba(255,255,255,.16); }
+
 .inventory-list { display: flex; flex-wrap: wrap; gap: 6px; }
 .inventory-item {
   padding: 5px 9px; border-radius: 999px; font-size: .78rem; font-weight: 700;
@@ -2838,25 +2904,38 @@ body::before {
             ).join('');
             Swal.fire({
                 title: '🪙 Transferir ouro',
+                width: 'min(430px, calc(100vw - 28px))',
+                customClass: { popup: 'gold-transfer-popup' },
                 html: `
-                    <div style="text-align:left;color:#fff;">
-                        <p>Seu ouro: <strong style="color:#ffd700;">${gold}</strong></p>
-                        <label style="display:block;margin-top:10px;font-size:.85rem;">Jogador</label>
-                        <select id="gold-target" class="swal2-select"
-                            style="width:100%;padding:8px;border-radius:8px;background:#1a1a2e;color:#fff;border:1px solid #ffd700;">
-                            ${options}
-                        </select>
-                        <label style="display:block;margin-top:12px;font-size:.85rem;">Quantidade</label>
-                        <input id="gold-amount" type="number" min="1" max="${gold}" value="${Math.min(gold, 10)}"
-                            style="width:100%;padding:8px;border-radius:8px;background:#1a1a2e;color:#fff;border:1px solid #ffd700;">
+                    <div class="gold-transfer">
+                        <div class="gold-transfer-balance">
+                            <span>Seu saldo</span>
+                            <strong>🪙 ${gold}</strong>
+                        </div>
+                        <label class="gold-transfer-field" for="gold-target">
+                            <span>Enviar para</span>
+                            <select id="gold-target">${options}</select>
+                        </label>
+                        <label class="gold-transfer-field" for="gold-amount">
+                            <span>Quantidade</span>
+                            <input id="gold-amount" type="number" inputmode="numeric"
+                                min="1" max="${gold}" step="1" value="${Math.min(gold, 10)}">
+                        </label>
+                        <p class="gold-transfer-hint">Ação social livre · não gasta o turno</p>
                     </div>`,
                 showCancelButton: true,
                 confirmButtonText: 'Transferir',
                 cancelButtonText: 'Cancelar',
-                confirmButtonColor: '#ffd700',
-                cancelButtonColor: '#555',
                 background: '#1a1a2e',
                 color: '#fff',
+                focusConfirm: false,
+                didOpen: () => {
+                    const amountInput = document.getElementById('gold-amount');
+                    if (amountInput) {
+                        amountInput.focus();
+                        amountInput.select();
+                    }
+                },
                 preConfirm: () => {
                     const target = document.getElementById('gold-target').value;
                     const amount = Number(document.getElementById('gold-amount').value);
