@@ -113,7 +113,7 @@ def test_pwa_assets_are_served_and_injected_into_pages(app):
     sw = client.get('/sw.js')
     sw_text = sw.get_data(as_text=True)
     assert sw.status_code == 200
-    assert 'twilight-battle-v6' in sw_text
+    assert 'twilight-battle-v7' in sw_text
     assert sw.headers['Service-Worker-Allowed'] == '/'
     # Não trava a instalação se um assets for barrado pelo proxy anti-bot.
     assert 'cache.add(url).catch(() => null)' in sw_text
@@ -585,10 +585,7 @@ def test_dados_de_defesa_ficam_visiveis_por_mais_tempo():
 
 
 def test_cartas_tem_arte_jpg_com_fallback_para_emoji():
-    card_ids = (
-        'elfo', 'dragao', 'fenix', 'katana',
-        'capacete_sentinela', 'talisma_imortalidade',
-    )
+    card_ids = tuple(sorted(CARDS))
     cards_dir = ROOT / 'static' / 'cards'
     for card_id in card_ids:
         jpg = cards_dir / f'{card_id}.jpg'
@@ -601,6 +598,9 @@ def test_cartas_tem_arte_jpg_com_fallback_para_emoji():
     game = (ROOT / 'templates' / 'game' / 'game.html').read_text()
     spectate = (ROOT / 'templates' / 'game' / 'spectate.html').read_text()
     sw = (ROOT / 'static' / 'sw.js').read_text()
+
+    # Todas as artes entram no cache versionado (inclusive as armadilhas).
+    assert "const CACHE = 'twilight-battle-v7';" in sw
 
     assert "function getCardArtHtml(card, extraClass = '')" in game
     assert '<div class="slot-emoji">${art}</div>' in game
