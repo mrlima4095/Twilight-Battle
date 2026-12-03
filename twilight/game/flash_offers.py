@@ -40,6 +40,7 @@ FLASH_OFFER_CATALOG = {
     'zumbi': {'price': 10, 'rarity': 'common', 'weight': 14},
     'orc': {'price': 20, 'rarity': 'common', 'weight': 13},
     'centauro': {'price': 25, 'rarity': 'common', 'weight': 13},
+    'elfo': {'price': 30, 'rarity': 'common', 'weight': 12},
     'ninfa': {'price': 50, 'rarity': 'uncommon', 'weight': 7},
     'mago': {'price': 60, 'rarity': 'uncommon', 'weight': 7},
 

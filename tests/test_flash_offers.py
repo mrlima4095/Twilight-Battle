@@ -51,6 +51,7 @@ def test_catalogo_respeita_modificadores_da_sala():
 def test_loja_so_vende_criaturas_basicas_com_os_precos_definidos():
     esperado = {
         'centauro': 25,
+        'elfo': 30,
         'orc': 20,
         'mago': 60,
         'ninfa': 50,
@@ -63,7 +64,6 @@ def test_loja_so_vende_criaturas_basicas_com_os_precos_definidos():
     }
 
     assert criaturas == esperado
-    assert 'elfo' not in FLASH_OFFER_CATALOG
     assert 'dragao' not in FLASH_OFFER_CATALOG
     assert 'lobisomem_crepusculo' not in FLASH_OFFER_CATALOG
 
@@ -86,9 +86,9 @@ def test_loja_nunca_oferece_cartas_especiais():
 
 
 def test_refresh_descarta_ofertas_antigas_fora_do_catalogo():
-    # Ofertas geradas antes da mudança (vampiro nomeado, dragão, elfo) somem
-    # na primeira renovação, mesmo que ainda estejam dentro do prazo.
-    for card_id in ('vampiro_tayler', 'dragao', 'elfo'):
+    # Ofertas geradas antes da mudança (vampiro nomeado, dragão, lobisomem)
+    # somem na primeira renovação, mesmo que ainda estejam dentro do prazo.
+    for card_id in ('vampiro_tayler', 'dragao', 'lobisomem_crepusculo'):
         player = {'flash_offers': []}
         offers = refresh_player_flash_offers(player, now=1000)
         antiga = dict(offers[0])
