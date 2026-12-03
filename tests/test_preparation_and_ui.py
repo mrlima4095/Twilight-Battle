@@ -781,3 +781,21 @@ def test_ficha_da_carta_mostra_recompensa_de_caca():
 
     admin = (ROOT / 'templates' / 'security' / 'admin.html').read_text()
     assert "c.bounty ? ' · 🪙' + c.bounty : ''" in admin
+
+
+def test_mobile_evita_redesenho_repetido_e_blur_pesado():
+    html = (ROOT / 'templates' / 'game' / 'game.html').read_text()
+    # Polling não pode recriar mão/bases/oponentes quando o snapshot é igual.
+    assert 'lastRenderedGameStateKey' in html
+    assert 'const stateKey = JSON.stringify(gameState);' in html
+    assert 'lastPlayerAreaKey' in html
+    assert 'lastOpponentsAreaKey' in html
+    # Sem timer de 0ms para montar as bases dos oponentes.
+    assert 'setTimeout(() => {\n                const attackRow' not in html
+    # Imagens decodificam sem bloquear a thread principal.
+    assert 'decoding="async"' in html
+    # No mobile, superfícies sólidas e menos animações contínuas.
+    assert 'backdrop-filter: none !important;' in html
+    assert 'body::before { display: none; }' in html
+    # Histórico do chat não cresce sem limite.
+    assert 'MAX_CHAT_MESSAGES' in html

@@ -1186,6 +1186,14 @@ body::before {
 }
 @media (max-width: 900px) {
   .waiting-room-columns { grid-template-columns: 1fr; }
+  /* No celular o blur de fundo custa caro; usa superfícies sólidas. */
+  .game-header, .player-area, .waiting-room, .chat-container {
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+  }
+  .game-header, .player-area, .waiting-room { background: #141026; }
+  .chat-container { background: #0e0b1c; }
+  .turn-indicator.my-turn, .chat-count.new-message { animation: none; }
   .game-container { padding-left: 10px; padding-right: 10px; --header-h: 76px; }
   /* O HUD quebra em linhas no celular: nunca empurra botões para fora da tela. */
   .game-header {
@@ -1201,6 +1209,8 @@ body::before {
   .opponents-area { grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 8px; }
 }
 @media (max-width: 640px) {
+  /* Camada fixa decorativa: desligada no celular para reduzir composição. */
+  body::before { display: none; }
   /* Reserva a faixa de baixo para o chat e evita que ele cubra os botões. */
   .game-container { padding: 8px 8px calc(76px + var(--safe-bottom)); }
   .game-header { padding: 6px 8px; gap: 4px 6px; }
@@ -1535,6 +1545,11 @@ body::before {
         let currentPlayerId = null;
         let currentUsername = null;
         let gameState = null;
+        // Evita redesenhar o tabuleiro inteiro quando o estado chega igual
+        // (o polling periódico reenvia o mesmo snapshot várias vezes no celular).
+        let lastRenderedGameStateKey = null;
+        let lastPlayerAreaKey = null;
+        let lastOpponentsAreaKey = null;
         let selectedCard = null;
         let actionMode = null;
         let equipMode = false;
@@ -3026,6 +3041,10 @@ body::before {
 
         function updateGameUI() {
             if (!gameState) return;
+
+            // Snapshot idêntico → nada mudou; não recria mão, bases nem oponentes.
+            const stateKey = JSON.stringify(gameState);
+            if (stateKey === lastRenderedGameStateKey) return;
             
             console.log('Atualizando UI com gameState:', gameState);
             console.log('Atualizando UI - Turno atual:', gameState.current_turn);
@@ -3104,6 +3123,7 @@ body::before {
             // Atualizar visibilidade dos botões de ação e o aviso de turno
             updateActionButtons();
             showTurnMessage();
+            lastRenderedGameStateKey = stateKey;
         }
         function currentPlayerIsAfk() {
             return !!(
@@ -3381,11 +3401,28 @@ body::before {
         }
 
         function updateOpponentsArea() {
+            if (!gameState) return;
+
+            const others = {};
+            Object.entries(gameState.players || {}).forEach(([uname, pdata]) => {
+                if (uname !== currentUsername) others[uname] = pdata;
+            });
+            const me = (gameState.players || {})[currentUsername] || {};
+            const opponentsKey = JSON.stringify([
+                gameState.started,
+                gameState.current_turn,
+                gameState.attack_slot_count,
+                gameState.defense_slot_count,
+                !!me.attacked_this_turn,
+                others,
+            ]);
+            if (opponentsKey === lastOpponentsAreaKey) return;
+
             const opponentsArea = document.getElementById('opponents-area');
-            opponentsArea.innerHTML = '';
+            const fragment = document.createDocumentFragment();
             
             // Se o jogo não começou, não mostrar oponentes
-            if (!gameState || !gameState.started) {
+            if (!gameState.started) {
                 const waitingMsg = document.createElement('div');
                 waitingMsg.className = 'opponent-card board-message';
                 waitingMsg.style.textAlign = 'center';
@@ -3396,19 +3433,15 @@ body::before {
                     <p style="color: #fff;">Os oponentes aparecerão aqui quando o jogo começar</p>
                     <p style="color: #888; margin-top: 20px;">Mínimo de 2 jogadores necessários</p>
                 `;
-                opponentsArea.appendChild(waitingMsg);
+                fragment.appendChild(waitingMsg);
+                opponentsArea.replaceChildren(fragment);
+                lastOpponentsAreaKey = opponentsKey;
                 return;
             }
             
             let hasAliveOpponents = false;
             
-            for (const [playerUsername, playerData] of Object.entries(gameState.players)) {
-                // Pular o próprio jogador (comparar com currentUsername)
-                if (playerUsername === currentUsername) {
-                    console.log('Pulando próprio jogador:', playerUsername);
-                    continue;
-                }
-                
+            for (const [playerUsername, playerData] of Object.entries(others)) {
                 // Pular jogadores mortos
                 if (playerData.dead) {
                     console.log('Pulando jogador morto:', playerUsername);
@@ -3417,7 +3450,7 @@ body::before {
                 
                 hasAliveOpponents = true;
                 const opponentCard = createOpponentCard(playerUsername, playerData);
-                opponentsArea.appendChild(opponentCard);
+                fragment.appendChild(opponentCard);
             }
             
             // Se não houver oponentes vivos, mostrar mensagem
@@ -3432,8 +3465,11 @@ body::before {
                     <p style="color: #fff;">Todos os oponentes foram derrotados!</p>
                     <p style="color: #888; margin-top: 20px;">Aguardando fim do jogo...</p>
                 `;
-                opponentsArea.appendChild(noOpponentsMsg);
+                fragment.appendChild(noOpponentsMsg);
             }
+
+            opponentsArea.replaceChildren(fragment);
+            lastOpponentsAreaKey = opponentsKey;
         }
         function createOpponentCard(playerId, playerData) {
             const div = document.createElement('div');
@@ -3489,39 +3525,37 @@ body::before {
                 const header = div.querySelector('.opponent-header');
                 if (header) header.insertBefore(TwilightAvatars.create(playerId, 30), header.firstChild);
             }
+
+            const attackRow = div.querySelector(`#opp-attack-${playerId}`);
+            const defenseRow = div.querySelector(`#opp-defense-${playerId}`);
+
+            if (attackRow) {
+                playerData.attack_bases.forEach((card, index) => {
+                    const slot = createBaseSlot(card, 'attack', index, true);
+                    if (card) {
+                        slot.title = 'Clique para detalhes · botão direito: menu';
+                        slot.onclick = () => showCardDetails(card, playerData.name, 'attack', index, true);
+                        slot.oncontextmenu = (evt) => showOpponentCardMenu(
+                            evt, card, playerId, playerData.name, 'attack', index
+                        );
+                    }
+                    attackRow.appendChild(slot);
+                });
+            }
             
-            setTimeout(() => {
-                const attackRow = document.getElementById(`opp-attack-${playerId}`);
-                const defenseRow = document.getElementById(`opp-defense-${playerId}`);
-                
-                if (attackRow) {
-                    playerData.attack_bases.forEach((card, index) => {
-                        const slot = createBaseSlot(card, 'attack', index, true);
-                        if (card) {
-                            slot.title = 'Clique para detalhes · botão direito: menu';
-                            slot.onclick = () => showCardDetails(card, playerData.name, 'attack', index, true);
-                            slot.oncontextmenu = (evt) => showOpponentCardMenu(
-                                evt, card, playerId, playerData.name, 'attack', index
-                            );
-                        }
-                        attackRow.appendChild(slot);
-                    });
-                }
-                
-                if (defenseRow) {
-                    playerData.defense_bases.forEach((card, index) => {
-                        const slot = createBaseSlot(card, 'defense', index, true);
-                        if (card) {
-                            slot.title = 'Clique para detalhes · botão direito: menu';
-                            slot.onclick = () => showCardDetails(card, playerData.name, 'defense', index, true);
-                            slot.oncontextmenu = (evt) => showOpponentCardMenu(
-                                evt, card, playerId, playerData.name, 'defense', index
-                            );
-                        }
-                        defenseRow.appendChild(slot);
-                    });
-                }
-            }, 0);
+            if (defenseRow) {
+                playerData.defense_bases.forEach((card, index) => {
+                    const slot = createBaseSlot(card, 'defense', index, true);
+                    if (card) {
+                        slot.title = 'Clique para detalhes · botão direito: menu';
+                        slot.onclick = () => showCardDetails(card, playerData.name, 'defense', index, true);
+                        slot.oncontextmenu = (evt) => showOpponentCardMenu(
+                            evt, card, playerId, playerData.name, 'defense', index
+                        );
+                    }
+                    defenseRow.appendChild(slot);
+                });
+            }
             
             return div;
         }
@@ -3533,6 +3567,16 @@ body::before {
                 console.error('Dados do jogador não encontrados para:', currentUsername);
                 return;
             }
+
+            // Só recria o tabuleiro do jogador quando algo visível mudou.
+            const areaKey = JSON.stringify([
+                playerData,
+                gameState.deck_count,
+                gameState.graveyard_count,
+                gameState.attack_slot_count,
+                gameState.defense_slot_count,
+            ]);
+            if (areaKey === lastPlayerAreaKey) return;
             
             console.log('Dados do jogador:', playerData);
             
@@ -3577,7 +3621,7 @@ body::before {
             
             // Bases de ataque
             const attackBases = document.getElementById('attack-bases');
-            attackBases.innerHTML = '';
+            const attackFragment = document.createDocumentFragment();
             if (playerData.attack_bases) {
                 playerData.attack_bases.forEach((card, index) => {
                     const slot = createBaseSlot(card, 'attack', index, false);
@@ -3586,13 +3630,14 @@ body::before {
                         slot.title = 'Arraste para outra base para trocar · clique: detalhes · botão direito: menu';
                         slot.oncontextmenu = (evt) => showOwnCardMenu(evt, card, 'attack', index);
                     }
-                    attackBases.appendChild(slot);
+                    attackFragment.appendChild(slot);
                 });
             }
+            attackBases.replaceChildren(attackFragment);
             
             // Bases de defesa
             const defenseBases = document.getElementById('defense-bases');
-            defenseBases.innerHTML = '';
+            const defenseFragment = document.createDocumentFragment();
             if (playerData.defense_bases) {
                 playerData.defense_bases.forEach((card, index) => {
                     const slot = createBaseSlot(card, 'defense', index, false);
@@ -3601,13 +3646,14 @@ body::before {
                         slot.title = 'Arraste para outra base para trocar · clique: detalhes · botão direito: menu';
                         slot.oncontextmenu = (evt) => showOwnCardMenu(evt, card, 'defense', index);
                     }
-                    defenseBases.appendChild(slot);
+                    defenseFragment.appendChild(slot);
                 });
             }
+            defenseBases.replaceChildren(defenseFragment);
 
             // Mão
             const handCards = document.getElementById('hand-cards');
-            handCards.innerHTML = '';
+            const handFragment = document.createDocumentFragment();
             
             if (playerData.hand && playerData.hand.length > 0) {
                 console.log('Renderizando mão com', playerData.hand.length, 'cartas');
@@ -3624,7 +3670,7 @@ body::before {
                     if (card.type === 'creature' || card.type === 'trap' || isEquippableCard(card) || isKitMedicoCard(card)) {
                         makeHandCardDraggable(cardElement, card, index);
                     }
-                    handCards.appendChild(cardElement);
+                    handFragment.appendChild(cardElement);
                 });
             } else {
                 console.log('Mão vazia');
@@ -3632,8 +3678,9 @@ body::before {
                 const emptyMsg = document.createElement('div');
                 emptyMsg.style.cssText = 'width: 100%; text-align: center; padding: 20px; color: #888;';
                 emptyMsg.textContent = '🃏 Mão vazia';
-                handCards.appendChild(emptyMsg);
+                handFragment.appendChild(emptyMsg);
             }
+            handCards.replaceChildren(handFragment);
             
             document.getElementById('hand-count').textContent = playerData.hand ? playerData.hand.length : 0;
             
@@ -3648,6 +3695,8 @@ body::before {
                     }
                 });
             }
+
+            lastPlayerAreaKey = areaKey;
         }
 
         function createBaseSlot(card, type, index, isOpponent) {
@@ -4165,7 +4214,7 @@ body::before {
             if (!card || !id || card.fog || card.name === '???') {
                 return `<span class="${fallbackClass}">${emoji}</span>`;
             }
-            return `<img class="${artClass}" src="/static/cards/${id}.jpg" alt="" loading="lazy" draggable="false" `
+            return `<img class="${artClass}" src="/static/cards/${id}.jpg" alt="" loading="lazy" decoding="async" draggable="false" `
                  + `onerror="this.style.display='none';this.nextElementSibling.hidden=false">`
                  + `<span class="${fallbackClass}" hidden>${emoji}</span>`;
         }
@@ -5803,6 +5852,8 @@ body::before {
             chatInput.focus();
         }
 
+        const MAX_CHAT_MESSAGES = 150;
+
         function addChatMessage(username, message, timestamp, isSystem = false, detail = null) {
             if (!chatMessagesContainer) return;
             
@@ -5836,6 +5887,12 @@ body::before {
             }
             
             chatMessagesContainer.appendChild(messageDiv);
+
+            // Limita o histórico no DOM: partidas longas não podem acumular
+            // centenas de mensagens e travar o celular.
+            while (chatMessagesContainer.childElementCount > MAX_CHAT_MESSAGES) {
+                chatMessagesContainer.firstElementChild.remove();
+            }
             
             // Se não for mensagem própria e o chat estiver minimizado, incrementar contador
             if (username !== currentUsername && isChatMinimized && !isSystem) {
@@ -7011,9 +7068,11 @@ body::before {
             });
         }
         // | Game Engine
+        // Fallback de sincronização: ações já pedem estado na hora; 5s reduz
+        // polling desnecessário no celular sem perder atualizações de bots.
         setInterval(function() {
             if (!gameOverHandled && !gameFinished) requestGameState();
-        }, 3000);
+        }, 5000);
         // Limpeza de salas abandonadas agora é feita pelo reaper no servidor.
 
         // ------------------------------------------------------------------
