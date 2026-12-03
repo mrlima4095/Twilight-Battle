@@ -1,0 +1,7 @@
+-r requirements.txt
+
+# App desktop (janela nativa com pywebview).
+# Linux: backend Qt (PyQt6 + WebEngine), instalado via pip.
+pywebview[qt]==6.2.1; sys_platform == "linux"
+# Windows/macOS: usam WebView2/WKWebView nativos do sistema.
+pywebview==6.2.1; sys_platform != "linux"
