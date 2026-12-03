@@ -373,6 +373,7 @@ def _game_state_for_player(game, username):
             player_info['hand'] = p['hand']
             player_info['equipment'] = p['equipment']
             player_info['talismans'] = p['talismans']
+            player_info['flash_offers'] = game.get_flash_offers(uname)
         state['players'][uname] = player_info
     return state
 

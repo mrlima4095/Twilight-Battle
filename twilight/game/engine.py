@@ -14,6 +14,7 @@ from twilight.cards.definitions import (
 )
 from twilight.extensions import socketio
 from twilight.game.chat import broadcast_system_message
+from twilight.game.flash_offers import refresh_player_flash_offers
 from twilight.game.rituals import RitualManager
 
 
@@ -149,6 +150,7 @@ class Game:
             'talismans': [],
             'inventory': [],
             'runes': 0,
+            'flash_offers': [],
             'active_effects': [],
             'profecia_alvo': None,
             'profecia_rodadas': 0,
@@ -3429,6 +3431,77 @@ class Game:
             'target': target_username,
             'target_name': receiver.get('name'),
             'gold_left': sender['gold'],
+        }
+
+    def get_flash_offers(self, username):
+        """Ofertas relâmpago privadas do jogador (gera/renova sob demanda)."""
+        player = self.player_data.get(username)
+        if not player or not self.started:
+            return []
+        if player.get('dead') or player.get('spectator'):
+            return []
+        return refresh_player_flash_offers(player, self.modifiers)
+
+    def buy_flash_offer(self, username, offer_id):
+        """Compra uma oferta relâmpago. Ação livre: não gasta o turno."""
+        player = self.player_data.get(username)
+        if not player:
+            return {'success': False, 'message': 'Jogador não encontrado'}
+        if not self.started:
+            return {'success': False, 'message': 'A partida ainda não começou'}
+        if player.get('dead'):
+            return {'success': False, 'message': 'Jogador derrotado não pode comprar ofertas'}
+        if player.get('spectator') or username not in self.players:
+            return {'success': False, 'message': 'Espectadores não podem comprar ofertas'}
+
+        offers = refresh_player_flash_offers(player, self.modifiers)
+        offer = next(
+            (item for item in offers if item.get('offer_id') == offer_id),
+            None,
+        )
+        if not offer:
+            return {'success': False, 'message': 'Oferta expirada ou já comprada'}
+
+        price = int(offer.get('price') or 0)
+        gold = int(player.get('gold', 0) or 0)
+        if price <= 0:
+            return {'success': False, 'message': 'Oferta inválida'}
+        if gold < price:
+            return {
+                'success': False,
+                'message': f'Você precisa de {price} de ouro (tem {gold})',
+            }
+
+        card_id = offer.get('card_id')
+        base_card = CARDS.get(card_id)
+        if not base_card:
+            return {'success': False, 'message': 'Carta da oferta não encontrada'}
+
+        card = dict(base_card)
+        card['instance_id'] = uuid.uuid4().hex[:8]
+        player['gold'] = gold - price
+        player.setdefault('hand', []).append(card)
+        offers.remove(offer)
+        player['flash_offers'] = offers
+
+        message = (
+            f"⚡ {player.get('name') or username} comprou {card.get('name') or card_id} "
+            f"por {price} de ouro!"
+        )
+        broadcast_system_message(self.game_id, message)
+        return {
+            'success': True,
+            'message': message,
+            'offer_id': offer_id,
+            'card_id': card_id,
+            'card_name': card.get('name') or card_id,
+            'price': price,
+            'gold_left': player['gold'],
+            'card': {
+                'id': card_id,
+                'name': card.get('name') or card_id,
+                'type': card.get('type') or 'card',
+            },
         }
 
     # Métodos para magias

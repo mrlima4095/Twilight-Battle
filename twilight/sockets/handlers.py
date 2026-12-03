@@ -385,6 +385,8 @@ def handle_get_game_state(data):
                 player_info['attacked_this_turn'] = bool(
                     player_data.get('attacked_this_turn', False)
                 )
+                # Ofertas relâmpago são privadas: cada jogador só vê as suas.
+                player_info['flash_offers'] = game.get_flash_offers(uname)
             
             state['players'][uname] = player_info
     
@@ -743,8 +745,9 @@ def handle_player_action(data):
         })
         return
 
-    # Transferir ouro é uma ação social: pode ocorrer fora do seu turno.
-    if action != 'transfer_gold' and game.players[game.current_turn] != username:
+    # Transferir ouro e comprar ofertas são ações sociais: podem ocorrer
+    # fora do seu turno.
+    if action not in ('transfer_gold', 'buy_offer') and game.players[game.current_turn] != username:
         emit('error', {'message': 'Não é o seu turno'})
         return
 
@@ -770,6 +773,14 @@ def handle_player_action(data):
             )
             if result and result.get('success'):
                 log_message = result.get('message') or f"💰 {player_name} transferiu ouro"
+
+        elif action == 'buy_offer':
+            result = game.buy_flash_offer(
+                player_name,
+                params.get('offer_id') or params.get('id'),
+            )
+            if result and result.get('success'):
+                log_message = result.get('message') or f"⚡ {player_name} comprou uma oferta"
 
         elif action == 'play_card':
             result = game.play_card(player_name, params['card_id'], params['position_type'], params['position_index'])

@@ -400,20 +400,27 @@ body::before {
 }
 
 /* 🪙 Modal de transferência de ouro */
-.gold-transfer-popup {
+.gold-transfer-popup.swal2-popup {
   border: 1px solid rgba(240,193,75,.35);
   border-radius: 18px;
+  padding: 1.35rem 1.3rem 1.15rem;
 }
 .gold-transfer-popup .swal2-title {
-  font-size: 1.35rem; font-weight: 800; padding: 0;
+  font-size: 1.35rem; font-weight: 800; line-height: 1.25;
+  margin: 0; padding: 0 1.75rem;
 }
+.gold-transfer-popup .swal2-close {
+  top: .55rem; right: .55rem; width: 2.1rem; height: 2.1rem;
+  color: #8b97a8;
+}
+.gold-transfer-popup .swal2-close:hover { color: var(--gold); }
 .gold-transfer-popup .swal2-html-container {
-  margin: .85rem 0 0; padding: 0; overflow: visible;
+  margin: .7rem 0 0; padding: 0; overflow: visible;
 }
-.gold-transfer { display: flex; flex-direction: column; gap: 14px; text-align: left; }
+.gold-transfer { display: flex; flex-direction: column; gap: 12px; text-align: left; }
 .gold-transfer-balance {
   display: flex; align-items: center; justify-content: space-between;
-  padding: 12px 14px; border-radius: 12px;
+  padding: 11px 13px; border-radius: 12px;
   background: rgba(240,193,75,.1); border: 1px solid rgba(240,193,75,.32);
 }
 .gold-transfer-balance span {
@@ -447,8 +454,13 @@ body::before {
   outline: none; border-color: var(--gold);
   box-shadow: 0 0 0 3px rgba(240,193,75,.18);
 }
-.gold-transfer-hint { margin: 0; text-align: center; font-size: .76rem; color: #8b97a8; }
-.gold-transfer-popup .swal2-actions { width: 100%; gap: 10px; margin-top: 1.1rem; }
+.gold-transfer-hint {
+  margin: .1rem 0 0; text-align: center; font-size: .76rem;
+  color: #8b97a8; line-height: 1.35;
+}
+.gold-transfer-popup .swal2-actions {
+  width: 100%; gap: 10px; margin: .95rem 0 0;
+}
 .gold-transfer-popup .swal2-confirm,
 .gold-transfer-popup .swal2-cancel {
   flex: 1 1 0; margin: 0; padding: 11px 16px; border-radius: 10px;
@@ -464,6 +476,111 @@ body::before {
   background: rgba(255,255,255,.08); color: #e2e8f0 !important;
 }
 .gold-transfer-popup .swal2-cancel:hover { background: rgba(255,255,255,.16); }
+@media (max-width: 640px) {
+  .gold-transfer-popup.swal2-popup { padding: 1.15rem 1rem 1rem; }
+  .gold-transfer-popup .swal2-title { font-size: 1.2rem; }
+}
+
+/* ⚡ Ofertas relâmpago (canto da tela) */
+.flash-offers {
+  position: fixed;
+  left: calc(14px + env(safe-area-inset-left, 0px));
+  bottom: calc(16px + var(--safe-bottom));
+  z-index: 690;
+  width: min(300px, calc(100vw - 28px));
+  max-height: min(56dvh, 430px);
+  display: flex; flex-direction: column;
+  background: rgba(14, 11, 28, .95); backdrop-filter: blur(18px);
+  border: 1px solid rgba(240,193,75,.35); border-radius: 16px;
+  box-shadow: 0 18px 46px rgba(0,0,0,.55), 0 0 0 1px rgba(240,193,75,.06) inset;
+  overflow: hidden;
+}
+.flash-offers.is-hidden { display: none; }
+.flash-offers-header {
+  display: flex; align-items: center; gap: 8px;
+  padding: 9px 11px; border-bottom: 1px solid rgba(255,255,255,.06);
+  background: linear-gradient(120deg, rgba(240,193,75,.14), rgba(255,94,200,.08));
+}
+.flash-offers-title {
+  font-family: var(--font-display); font-size: .86rem; font-weight: 700;
+  color: var(--gold); white-space: nowrap; margin-right: auto;
+}
+.flash-offers-gold {
+  display: inline-flex; align-items: center; gap: 3px;
+  padding: 2px 7px; border-radius: 999px;
+  background: rgba(240,193,75,.12); border: 1px solid rgba(240,193,75,.3);
+  color: var(--gold); font-size: .76rem; font-weight: 800; white-space: nowrap;
+}
+.flash-offers-toggle {
+  width: 28px; height: 28px; flex: 0 0 auto;
+  border: 1px solid rgba(255,255,255,.1); border-radius: 8px;
+  background: rgba(255,255,255,.06); color: var(--text);
+  font-size: 1rem; line-height: 1; cursor: pointer;
+}
+.flash-offers-toggle:hover { background: rgba(255,255,255,.14); }
+.flash-offers-body {
+  display: flex; flex-direction: column; gap: 7px;
+  padding: 8px; overflow-y: auto; overscroll-behavior: contain;
+}
+.flash-offers-list { display: flex; flex-direction: column; gap: 7px; }
+.flash-offers.is-collapsed .flash-offers-body { display: none; }
+.flash-offers-hint {
+  margin: 0; padding: 2px 4px 0; text-align: center;
+  font-size: .68rem; line-height: 1.3; color: #8b97a8;
+}
+.flash-offer {
+  display: flex; align-items: center; gap: 8px;
+  width: 100%; padding: 7px 8px; border-radius: 11px;
+  border: 1px solid rgba(255,255,255,.09);
+  background: rgba(255,255,255,.035); color: inherit;
+  font: inherit; text-align: left; cursor: pointer;
+  transition: border-color .15s ease, background .15s ease, transform .1s ease;
+}
+.flash-offer:hover { background: rgba(240,193,75,.09); border-color: rgba(240,193,75,.5); }
+.flash-offer:active { transform: scale(.985); }
+.flash-offer.is-unaffordable { opacity: .62; }
+.flash-offer.is-expired { opacity: .4; filter: grayscale(.7); }
+.flash-offer.rarity-uncommon { border-left: 3px solid #5ee7ff; }
+.flash-offer.rarity-rare { border-left: 3px solid #9b7bff; }
+.flash-offer.rarity-legendary { border-left: 3px solid #ffd76a; }
+.flash-offer-art {
+  display: flex; align-items: center; justify-content: center;
+  width: 38px; height: 38px; flex: 0 0 38px;
+  border-radius: 9px; background: rgba(0,0,0,.35);
+  border: 1px solid rgba(255,255,255,.06); overflow: hidden;
+}
+.flash-offer-art .card-art,
+.flash-offer-art .card-art-fallback { width: 30px; height: 30px; font-size: 1.4rem; }
+.flash-offer-main {
+  display: flex; flex-direction: column; gap: 1px;
+  min-width: 0; flex: 1 1 auto;
+}
+.flash-offer-name {
+  font-size: .8rem; font-weight: 800; line-height: 1.15;
+  color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.flash-offer-meta {
+  font-size: .64rem; font-weight: 700; text-transform: uppercase;
+  letter-spacing: .035em; color: var(--muted);
+}
+.flash-offer-summary {
+  font-size: .7rem; font-weight: 600; color: #d8d0eb;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.flash-offer-side {
+  display: flex; flex-direction: column; align-items: flex-end; gap: 2px;
+  flex: 0 0 auto; text-align: right;
+}
+.flash-offer-price {
+  padding: 2px 7px; border-radius: 999px;
+  background: rgba(240,193,75,.14); border: 1px solid rgba(240,193,75,.32);
+  color: var(--gold); font-size: .76rem; font-weight: 900; white-space: nowrap;
+}
+.flash-offer-timer {
+  font-size: .64rem; font-weight: 700; color: #8b97a8;
+  font-variant-numeric: tabular-nums; white-space: nowrap;
+}
+.flash-offer.is-expired .flash-offer-timer { color: var(--red); }
 
 .inventory-list { display: flex; flex-wrap: wrap; gap: 6px; }
 .inventory-item {
@@ -1193,6 +1310,7 @@ body::before {
   }
   .game-header, .player-area, .waiting-room { background: #141026; }
   .chat-container { background: #0e0b1c; }
+  .flash-offers { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; background: #0e0b1c; }
   .turn-indicator.my-turn, .chat-count.new-message { animation: none; }
   .game-container { padding-left: 10px; padding-right: 10px; --header-h: 76px; }
   /* O HUD quebra em linhas no celular: nunca empurra botões para fora da tela. */
@@ -1260,6 +1378,22 @@ body::before {
   .chat-input { font-size: 16px; }
   .game-container { padding-bottom: calc(84px + var(--safe-bottom)); }
   #spectator-message.waiting-room { width: 100%; margin: 8px 0; padding: 14px; }
+  /* Ofertas acima da barra do chat; o chat aberto (z-index maior) cobre o painel. */
+  .flash-offers {
+    left: 8px; right: 8px; bottom: calc(72px + var(--safe-bottom));
+    width: auto; max-height: min(38dvh, 280px);
+    border-radius: 14px;
+  }
+  .flash-offers-header { padding: 8px 10px; }
+  .flash-offers-title { font-size: .8rem; }
+  .flash-offers-body { gap: 6px; padding: 7px; }
+  .flash-offers-list { gap: 6px; }
+  .flash-offer { padding: 6px 7px; }
+  .flash-offer-art { width: 34px; height: 34px; flex-basis: 34px; }
+  .flash-offer-art .card-art,
+  .flash-offer-art .card-art-fallback { width: 26px; height: 26px; font-size: 1.2rem; }
+  .flash-offer-name { font-size: .77rem; }
+  .flash-offer-summary { font-size: .68rem; }
 }
 @media (max-width: 420px) {
   .game-title a { flex: 1 1 auto; justify-content: center; }
@@ -1493,6 +1627,19 @@ body::before {
       <button type="button" onclick="cancelEquipMode()" style="margin-left:10px;padding:5px 10px;background:#ff4444;border:none;border-radius:3px;color:white;cursor:pointer">Cancelar</button>
     </div>
   </div>
+
+  <aside class="flash-offers is-hidden" id="flash-offers" aria-label="Ofertas relâmpago">
+    <div class="flash-offers-header">
+      <span class="flash-offers-title">⚡ Ofertas relâmpago</span>
+      <span class="flash-offers-gold" id="flash-offers-gold">🪙 0</span>
+      <button class="flash-offers-toggle" id="flash-offers-toggle" type="button"
+              title="Recolher ofertas" aria-expanded="true">−</button>
+    </div>
+    <div class="flash-offers-body" id="flash-offers-body">
+      <div class="flash-offers-list" id="flash-offers-list"></div>
+      <p class="flash-offers-hint">Compra livre · não gasta o turno · expira em instantes</p>
+    </div>
+  </aside>
 
   <div class="chat-container" id="chat-container">
     <div class="chat-header" id="chat-header">
@@ -2420,6 +2567,8 @@ body::before {
             if (opponents) opponents.innerHTML = '';
             const spectatorMsg = document.getElementById('spectator-message');
             if (spectatorMsg) { spectatorMsg.style.display = 'none'; }
+            const flashOffers = document.getElementById('flash-offers');
+            if (flashOffers) flashOffers.classList.add('is-hidden');
             const turnMsg = document.getElementById('turn-message');
             if (turnMsg) { turnMsg.style.display = 'none'; }
             if (players) {
@@ -2436,6 +2585,8 @@ body::before {
             }
             gameOverHandled = true;
             gameFinished = true;
+            const flashOffers = document.getElementById('flash-offers');
+            if (flashOffers) flashOffers.classList.add('is-hidden');
 
             try {
                 if (timerInterval) { clearInterval(timerInterval); timerInterval = null; }
@@ -2563,6 +2714,14 @@ body::before {
                     'success'
                 );
             }
+            else if (data.action === 'buy_offer' && data.result && data.result.success && isActor) {
+                flashOfferPending.clear();
+                showNotice(
+                    '⚡ Oferta comprada',
+                    `${data.result.card_name || 'Carta'} por 🪙 ${data.result.price} · restam 🪙 ${data.result.gold_left}`,
+                    'success'
+                );
+            }
             else if (data.action === 'call_centaurs' && data.result && data.result.success && isActor) {
                 showNotice(
                     '🐎 Centauros Coletados!',
@@ -2656,6 +2815,7 @@ body::before {
                 || /não equipa itens|forma bestial/i.test(message)
                 || /carta não encontrada na mão/i.test(message)
                 || /está AFK|modo AFK/i.test(message)
+                || /oferta|ouro insuficiente|precisa de .* de ouro/i.test(message)
             );
         }
 
@@ -2674,6 +2834,9 @@ body::before {
             }
             
             const message = String(data.message || '');
+            if (data.action === 'buy_offer') {
+                flashOfferPending.clear();
+            }
             // Erros leves de turno/equipamento não devem travar a tela com alert.
             if (isToastableActionError(message)) {
                 showActionToast(message, 'warning');
@@ -2979,6 +3142,188 @@ body::before {
         }
         window.openGoldTransferModal = openGoldTransferModal;
 
+        // ⚡ Ofertas relâmpago: painel fixo no canto, compra livre com ouro.
+        const FLASH_OFFERS_COLLAPSED_KEY = 'twilight_flash_offers_collapsed';
+        const flashOfferPending = new Set();
+        let flashOfferSignature = '';
+        let flashOfferExpiryRequestedAt = 0;
+
+        function flashOffersPanel() {
+            return document.getElementById('flash-offers');
+        }
+
+        function setFlashOffersCollapsed(collapsed, persist) {
+            const panel = flashOffersPanel();
+            if (!panel) return;
+            panel.classList.toggle('is-collapsed', !!collapsed);
+            const btn = document.getElementById('flash-offers-toggle');
+            if (btn) {
+                btn.textContent = collapsed ? '+' : '−';
+                btn.title = collapsed ? 'Expandir ofertas' : 'Recolher ofertas';
+                btn.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
+            }
+            if (persist) {
+                try {
+                    localStorage.setItem(FLASH_OFFERS_COLLAPSED_KEY, collapsed ? '1' : '0');
+                } catch (err) {}
+            }
+        }
+
+        function toggleFlashOffers() {
+            const panel = flashOffersPanel();
+            if (!panel) return;
+            setFlashOffersCollapsed(!panel.classList.contains('is-collapsed'), true);
+        }
+
+        function currentFlashOffers() {
+            if (!gameState || !currentUsername) return [];
+            const me = (gameState.players || {})[currentUsername];
+            if (!me || me.dead || gameState.is_spectator || viewerIsSpectator) return [];
+            return Array.isArray(me.flash_offers) ? me.flash_offers : [];
+        }
+
+        function renderFlashOffers() {
+            const panel = flashOffersPanel();
+            if (!panel) return;
+            const offers = currentFlashOffers();
+            const available = !!(
+                gameState && gameState.started && !gameState.finished
+                && !gameOverHandled && !gameFinished && offers.length
+            );
+            if (!available) {
+                panel.classList.add('is-hidden');
+                return;
+            }
+            panel.classList.remove('is-hidden');
+
+            const me = gameState.players[currentUsername] || {};
+            const gold = Number(me.gold || 0);
+            const goldEl = document.getElementById('flash-offers-gold');
+            if (goldEl) goldEl.textContent = `🪙 ${gold}`;
+
+            const list = document.getElementById('flash-offers-list');
+            const fragment = document.createDocumentFragment();
+            const signatureParts = [];
+            offers.forEach((offer) => {
+                if (!offer) return;
+                const offerId = String(offer.offer_id || '');
+                const price = Number(offer.price) || 0;
+                const expiresAt = Number(offer.expires_at) || 0;
+                if (!offerId) return;
+                signatureParts.push(`${offerId}:${expiresAt}`);
+
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = `flash-offer rarity-${offer.rarity || 'common'}`;
+                btn.dataset.offerId = offerId;
+                btn.dataset.expiresAt = String(expiresAt);
+                btn.title = offer.description || offer.name || '';
+                if (gold < price) btn.classList.add('is-unaffordable');
+                if (flashOfferPending.has(offerId)) btn.disabled = true;
+
+                const summary = offer.summary || '';
+                btn.innerHTML = `
+                    <span class="flash-offer-art">${getCardArtHtml(offer)}</span>
+                    <span class="flash-offer-main">
+                        <span class="flash-offer-name">${escapeHtml(offer.name || offer.card_id || 'Carta')}</span>
+                        <span class="flash-offer-meta">${escapeHtml(friendlyType(offer.type))} · ${escapeHtml(offer.rarity_label || 'Comum')}</span>
+                        ${summary ? `<span class="flash-offer-summary">${escapeHtml(summary)}</span>` : ''}
+                    </span>
+                    <span class="flash-offer-side">
+                        <span class="flash-offer-price">🪙 ${price}</span>
+                        <span class="flash-offer-timer">…</span>
+                    </span>`;
+                btn.addEventListener('click', () => buyFlashOffer(offerId));
+                fragment.appendChild(btn);
+            });
+            list.replaceChildren(fragment);
+
+            const newSignature = signatureParts.join('|');
+            if (newSignature !== flashOfferSignature) {
+                flashOfferSignature = newSignature;
+                flashOfferExpiryRequestedAt = 0;
+            }
+
+            let collapsed = false;
+            try {
+                collapsed = localStorage.getItem(FLASH_OFFERS_COLLAPSED_KEY) === '1';
+            } catch (err) {}
+            setFlashOffersCollapsed(collapsed, false);
+            updateFlashOfferTimers();
+        }
+
+        function formatFlashOfferTime(msLeft) {
+            if (msLeft <= 0) return 'expirada';
+            const total = Math.ceil(msLeft / 1000);
+            const minutes = Math.floor(total / 60);
+            const seconds = total % 60;
+            return `${minutes}:${String(seconds).padStart(2, '0')}`;
+        }
+
+        function updateFlashOfferTimers() {
+            const list = document.getElementById('flash-offers-list');
+            if (!list) return;
+            const now = Date.now();
+            let anyExpired = false;
+            list.querySelectorAll('.flash-offer').forEach((el) => {
+                const expiresAt = Number(el.dataset.expiresAt || 0) * 1000;
+                const left = expiresAt - now;
+                const timer = el.querySelector('.flash-offer-timer');
+                if (timer) timer.textContent = formatFlashOfferTime(left);
+                el.classList.toggle('is-expired', left <= 0);
+                if (left <= 0) {
+                    anyExpired = true;
+                    el.disabled = true;
+                }
+            });
+            if (anyExpired && Date.now() - flashOfferExpiryRequestedAt > 6000) {
+                flashOfferExpiryRequestedAt = Date.now();
+                requestGameState();
+            }
+        }
+
+        function buyFlashOffer(offerId) {
+            if (!gameState || !currentUsername || !offerId) return;
+            if (flashOfferPending.has(offerId)) return;
+            const me = gameState.players[currentUsername] || {};
+            const offer = (me.flash_offers || []).find((item) => item && item.offer_id === offerId);
+            if (!offer) return;
+
+            const price = Number(offer.price) || 0;
+            const gold = Number(me.gold || 0);
+            if (gold < price) {
+                showActionToast(
+                    `Faltam ${price - gold} de ouro para ${offer.name || 'esta oferta'}`,
+                    'warning'
+                );
+                return;
+            }
+
+            flashOfferPending.add(offerId);
+            const el = document.querySelector(`.flash-offer[data-offer-id="${offerId}"]`);
+            if (el) el.disabled = true;
+            socket.emit('player_action', {
+                game_id: gameId,
+                action: 'buy_offer',
+                params: { offer_id: offerId }
+            });
+            setTimeout(() => flashOfferPending.delete(offerId), 5000);
+        }
+
+        window.buyFlashOffer = buyFlashOffer;
+        window.toggleFlashOffers = toggleFlashOffers;
+
+        (function initFlashOffers() {
+            const toggle = document.getElementById('flash-offers-toggle');
+            if (toggle) toggle.addEventListener('click', toggleFlashOffers);
+            let collapsed = false;
+            try {
+                collapsed = localStorage.getItem(FLASH_OFFERS_COLLAPSED_KEY) === '1';
+            } catch (err) {}
+            setFlashOffersCollapsed(collapsed, false);
+            setInterval(updateFlashOfferTimers, 1000);
+        })();
+
         function updatePlayersList(players) {
             const list = document.getElementById('player-names');
             list.innerHTML = '';
@@ -3023,6 +3368,8 @@ body::before {
         function showCreatorSpectatorView() {
             const playerArea = document.getElementById('player-area');
             if (playerArea) playerArea.style.display = 'none';
+            const flashOffers = document.getElementById('flash-offers');
+            if (flashOffers) flashOffers.classList.add('is-hidden');
             const spectatorMsg = ensureSpectatorMessage();
             if (spectatorMsg.dataset.view !== 'creator') {
                 spectatorMsg.dataset.view = 'creator';
@@ -3123,6 +3470,8 @@ body::before {
             // Atualizar visibilidade dos botões de ação e o aviso de turno
             updateActionButtons();
             showTurnMessage();
+            // Ofertas relâmpago privadas (o painel se esconde sozinho quando não há).
+            renderFlashOffers();
             lastRenderedGameStateKey = stateKey;
         }
         function currentPlayerIsAfk() {
