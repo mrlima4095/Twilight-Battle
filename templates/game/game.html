@@ -501,6 +501,14 @@ body::before {
   padding: 9px 11px; border-bottom: 1px solid rgba(255,255,255,.06);
   background: linear-gradient(120deg, rgba(240,193,75,.14), rgba(255,94,200,.08));
 }
+@media (min-width: 769px) {
+  .flash-offers-header { cursor: grab; touch-action: none; }
+  .flash-offers-header.is-dragging { cursor: grabbing; }
+}
+.flash-offers.is-dragging {
+  user-select: none; -webkit-user-select: none;
+}
+.flash-offers.is-dragging .flash-offers-toggle { pointer-events: none; }
 .flash-offers-title {
   font-family: var(--font-display); font-size: .86rem; font-weight: 700;
   color: var(--gold); white-space: nowrap; margin-right: auto;
@@ -3152,6 +3160,146 @@ body::before {
             return document.getElementById('flash-offers');
         }
 
+        // No PC o painel pode ser arrastado pela barra de título; a posição
+        // fica salva por sala. No celular ele volta a ser o footer fixo.
+        const FLASH_OFFERS_POS_KEY = `flash_offers_pos_${gameId}`;
+        let flashOfferDragState = null;
+
+        function flashOffersCanDrag() {
+            return window.matchMedia('(min-width: 769px)').matches;
+        }
+
+        function clearFlashOffersInlinePosition() {
+            const panel = flashOffersPanel();
+            if (!panel) return;
+            panel.style.left = '';
+            panel.style.top = '';
+            panel.style.right = '';
+            panel.style.bottom = '';
+        }
+
+        function setFlashOffersPosition(x, y) {
+            const panel = flashOffersPanel();
+            if (!panel) return null;
+            const rect = panel.getBoundingClientRect();
+            const width = rect.width || panel.offsetWidth || 300;
+            const height = rect.height || panel.offsetHeight || 200;
+            const maxX = Math.max(8, window.innerWidth - width - 8);
+            const maxY = Math.max(8, window.innerHeight - height - 8);
+            const safeX = Math.min(Math.max(8, x), maxX);
+            const safeY = Math.min(Math.max(8, y), maxY);
+            panel.style.left = `${safeX}px`;
+            panel.style.top = `${safeY}px`;
+            panel.style.right = 'auto';
+            panel.style.bottom = 'auto';
+            return { x: safeX, y: safeY };
+        }
+
+        function saveFlashOffersPosition() {
+            const panel = flashOffersPanel();
+            if (!panel || !panel.style.left || !panel.style.top) return;
+            try {
+                localStorage.setItem(FLASH_OFFERS_POS_KEY, JSON.stringify({
+                    x: parseFloat(panel.style.left),
+                    y: parseFloat(panel.style.top),
+                }));
+            } catch (err) {}
+        }
+
+        function clampFlashOffersToViewport() {
+            const panel = flashOffersPanel();
+            if (!panel || !panel.style.left || !panel.style.top) return;
+            if (!flashOffersCanDrag()) {
+                clearFlashOffersInlinePosition();
+                return;
+            }
+            // Painel escondido não tem medidas úteis; ao reaparecer ele
+            // passa por aqui antes de ficar visível.
+            if (panel.classList.contains('is-hidden')) return;
+            setFlashOffersPosition(
+                parseFloat(panel.style.left),
+                parseFloat(panel.style.top)
+            );
+        }
+
+        function restoreFlashOffersPosition() {
+            const panel = flashOffersPanel();
+            if (!panel) return;
+            if (!flashOffersCanDrag()) {
+                clearFlashOffersInlinePosition();
+                return;
+            }
+            try {
+                const saved = JSON.parse(localStorage.getItem(FLASH_OFFERS_POS_KEY) || 'null');
+                if (saved && Number.isFinite(saved.x) && Number.isFinite(saved.y)) {
+                    setFlashOffersPosition(saved.x, saved.y);
+                }
+            } catch (err) {}
+        }
+
+        function initFlashOffersDrag() {
+            const panel = flashOffersPanel();
+            const header = panel && panel.querySelector('.flash-offers-header');
+            if (!panel || !header) return;
+
+            header.addEventListener('pointerdown', (e) => {
+                if (!flashOffersCanDrag()) return;
+                if (e.pointerType === 'touch') return;
+                if (e.pointerType === 'mouse' && e.button !== 0) return;
+                if (e.target.closest('#flash-offers-toggle')) return;
+
+                const rect = panel.getBoundingClientRect();
+                const pos = setFlashOffersPosition(rect.left, rect.top);
+                if (!pos) return;
+                flashOfferDragState = {
+                    pointerId: e.pointerId,
+                    startX: e.clientX,
+                    startY: e.clientY,
+                    left: pos.x,
+                    top: pos.y,
+                    moved: false,
+                };
+                panel.classList.add('is-dragging');
+                try { header.setPointerCapture(e.pointerId); } catch (err) {}
+            });
+
+            header.addEventListener('pointermove', (e) => {
+                const state = flashOfferDragState;
+                if (!state || e.pointerId !== state.pointerId) return;
+                const dx = e.clientX - state.startX;
+                const dy = e.clientY - state.startY;
+                if (!state.moved && Math.abs(dx) + Math.abs(dy) > 4) {
+                    state.moved = true;
+                }
+                if (state.moved) {
+                    setFlashOffersPosition(state.left + dx, state.top + dy);
+                }
+            });
+
+            function finishDrag(e) {
+                const state = flashOfferDragState;
+                if (!state || (e && e.pointerId !== state.pointerId)) return;
+                flashOfferDragState = null;
+                panel.classList.remove('is-dragging');
+                try { header.releasePointerCapture(state.pointerId); } catch (err) {}
+                if (state.moved) saveFlashOffersPosition();
+            }
+            header.addEventListener('pointerup', finishDrag);
+            header.addEventListener('pointercancel', finishDrag);
+
+            window.addEventListener('resize', () => {
+                if (flashOffersCanDrag()) {
+                    if (!panel.style.left || !panel.style.top) {
+                        restoreFlashOffersPosition();
+                    } else {
+                        clampFlashOffersToViewport();
+                    }
+                } else {
+                    clearFlashOffersInlinePosition();
+                }
+            });
+        }
+
         function setFlashOffersCollapsed(collapsed, persist) {
             const panel = flashOffersPanel();
             if (!panel) return;
@@ -3167,6 +3315,8 @@ body::before {
                     localStorage.setItem(FLASH_OFFERS_COLLAPSED_KEY, collapsed ? '1' : '0');
                 } catch (err) {}
             }
+            // Recolher/expandir muda a altura: mantém o painel dentro da tela.
+            clampFlashOffersToViewport();
         }
 
         function toggleFlashOffers() {
@@ -3250,6 +3400,7 @@ body::before {
             } catch (err) {}
             setFlashOffersCollapsed(collapsed, false);
             updateFlashOfferTimers();
+            clampFlashOffersToViewport();
         }
 
         function formatFlashOfferTime(msLeft) {
@@ -3321,6 +3472,8 @@ body::before {
                 collapsed = localStorage.getItem(FLASH_OFFERS_COLLAPSED_KEY) === '1';
             } catch (err) {}
             setFlashOffersCollapsed(collapsed, false);
+            initFlashOffersDrag();
+            restoreFlashOffersPosition();
             setInterval(updateFlashOfferTimers, 1000);
         })();
 

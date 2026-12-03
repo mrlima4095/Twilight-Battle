@@ -198,6 +198,12 @@ def test_painel_de_ofertas_e_timer_estao_no_cliente():
     assert "action: 'buy_offer'" in html
     assert 'flash-offer-timer' in html
     assert 'rarity-legendary' in html
+    # O painel é arrastável no desktop, com posição salva por sala.
+    assert 'function initFlashOffersDrag()' in html
+    assert 'function clampFlashOffersToViewport()' in html
+    assert 'flash_offers_pos_' in html
+    assert "header.addEventListener('pointerdown'" in html
+    assert "panel.classList.add('is-dragging')" in html
     # O modal de transferência ganhou respiro próprio.
     assert 'padding: 1.35rem 1.3rem 1.15rem;' in html
     assert '.gold-transfer-popup .swal2-title' in html
