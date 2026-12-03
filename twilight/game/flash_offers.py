@@ -1,9 +1,12 @@
 """Ofertas relâmpago: catálogo, geração e validade por jogador.
 
-As ofertas são sorteios individuais de cartas comuns, incomuns, raras e
-lendárias. Cada jogador vê até três ofertas por vez, com preço em ouro e
-tempo limitado. A compra é uma ação social: não gasta o turno e entrega a
-carta direto na mão do comprador.
+As ofertas são sorteios individuais de cartas comuns e incomuns. Cada
+jogador vê até três ofertas por vez, com preço em ouro e tempo limitado.
+A compra é uma ação social: não gasta o turno e entrega a carta direto na
+mão do comprador.
+
+Cartas únicas/especiais ficam fora da loja: elas são fortes demais para
+uma compra por impulso e devem ser conquistadas no deck normal.
 
 Este módulo não conhece o motor da partida. Ele apenas manipula a lista
 `player['flash_offers']`, o que mantém a lógica fácil de testar e de
@@ -28,15 +31,20 @@ FLASH_OFFER_RARITY_LABELS = {
     'legendary': 'Lendária',
 }
 
-# Catálogo curado: não oferecemos armadilhas, rituais ou oráculos, que
-# dependem de contexto demais para uma compra por impulso. `weight` controla
-# a frequência do sorteio; `price` é o custo em ouro.
+# Catálogo curado: não oferecemos armadilhas, rituais, oráculos nem cartas
+# especiais/únicas, que dependem de contexto demais para uma compra por
+# impulso. `weight` controla a frequência do sorteio; `price` é o custo em
+# ouro. Entre criaturas, só as básicas entram na loja.
 FLASH_OFFER_CATALOG = {
+    # ── Criaturas básicas ──
+    'zumbi': {'price': 10, 'rarity': 'common', 'weight': 14},
+    'orc': {'price': 20, 'rarity': 'common', 'weight': 13},
+    'centauro': {'price': 25, 'rarity': 'common', 'weight': 13},
+    'ninfa': {'price': 50, 'rarity': 'uncommon', 'weight': 7},
+    'mago': {'price': 60, 'rarity': 'uncommon', 'weight': 7},
+
     # ── Comuns ──
     'runa': {'price': 20, 'rarity': 'common', 'weight': 14},
-    'elfo': {'price': 25, 'rarity': 'common', 'weight': 13},
-    'zumbi': {'price': 22, 'rarity': 'common', 'weight': 12},
-    'orc': {'price': 30, 'rarity': 'common', 'weight': 11},
     'espada_madeira': {'price': 30, 'rarity': 'common', 'weight': 12},
     'capacete_ferro': {'price': 40, 'rarity': 'common', 'weight': 8},
     'peitoral_ferro': {'price': 45, 'rarity': 'common', 'weight': 8},
@@ -45,9 +53,6 @@ FLASH_OFFER_CATALOG = {
     'kit_medico': {'price': 40, 'rarity': 'common', 'weight': 11},
 
     # ── Incomuns ──
-    'mago': {'price': 45, 'rarity': 'uncommon', 'weight': 7},
-    'centauro': {'price': 45, 'rarity': 'uncommon', 'weight': 7},
-    'ninfa': {'price': 50, 'rarity': 'uncommon', 'weight': 6},
     'espada_ferro': {'price': 60, 'rarity': 'uncommon', 'weight': 6},
     'katana': {'price': 90, 'rarity': 'uncommon', 'weight': 4},
     'clava_orc': {'price': 80, 'rarity': 'uncommon', 'weight': 4},
@@ -56,31 +61,9 @@ FLASH_OFFER_CATALOG = {
     'botas_guerra': {'price': 60, 'rarity': 'uncommon', 'weight': 5},
     'feitico_cura': {'price': 65, 'rarity': 'uncommon', 'weight': 5},
     'feitico_clareira_lua': {'price': 55, 'rarity': 'uncommon', 'weight': 5},
-    'lobisomem_crepusculo': {'price': 85, 'rarity': 'uncommon', 'weight': 4},
     'adaga_crepusculo': {'price': 100, 'rarity': 'uncommon', 'weight': 3},
     'manto_eclipse': {'price': 90, 'rarity': 'uncommon', 'weight': 3},
     'capacete_trevas': {'price': 90, 'rarity': 'uncommon', 'weight': 3},
-
-    # ── Raras ──
-    'vampiro': {'price': 110, 'rarity': 'rare', 'weight': 3},
-    'dragao': {'price': 150, 'rarity': 'rare', 'weight': 2},
-    'profeta': {'price': 140, 'rarity': 'rare', 'weight': 2},
-    'super_centauro': {'price': 160, 'rarity': 'rare', 'weight': 2},
-    'vampiro_tayler': {'price': 170, 'rarity': 'rare', 'weight': 2},
-    'vampiro_wers': {'price': 180, 'rarity': 'rare', 'weight': 2},
-    'apollo': {'price': 180, 'rarity': 'rare', 'weight': 2},
-    'medusa': {'price': 220, 'rarity': 'rare', 'weight': 1},
-    'rei_mago': {'price': 220, 'rarity': 'rare', 'weight': 1},
-    'mago_negro': {'price': 220, 'rarity': 'rare', 'weight': 1},
-    'talisma_ordem': {'price': 150, 'rarity': 'rare', 'weight': 1},
-    'talisma_guerreiro': {'price': 180, 'rarity': 'rare', 'weight': 1},
-
-    # ── Lendárias ──
-    'fenix': {'price': 450, 'rarity': 'legendary', 'weight': 1},
-    'leviatan': {'price': 500, 'rarity': 'legendary', 'weight': 1},
-    'apofis': {'price': 450, 'rarity': 'legendary', 'weight': 1},
-    'blade_vampires': {'price': 320, 'rarity': 'legendary', 'weight': 1},
-    'blade_dragons': {'price': 320, 'rarity': 'legendary', 'weight': 1},
 }
 
 
@@ -88,6 +71,11 @@ def _card_allowed(card_id, modifiers=None):
     """Respeita os modificadores da sala (runas, feitiços, equipamentos etc.)."""
     card = CARDS.get(card_id)
     if not card:
+        return False
+
+    # Cartas únicas/especiais (contagem 1) nunca entram na loja, mesmo que
+    # alguém volte a adicioná-las ao catálogo por engano.
+    if int(card.get('count') or 0) <= 1:
         return False
 
     modifiers = set(modifiers or [])
@@ -166,7 +154,9 @@ def _valid_offer(offer, now, modifiers=None):
     if not isinstance(offer, dict):
         return False
     card_id = offer.get('card_id')
-    if not card_id or not _card_allowed(card_id, modifiers):
+    if not card_id or card_id not in FLASH_OFFER_CATALOG:
+        return False
+    if not _card_allowed(card_id, modifiers):
         return False
     try:
         return float(offer.get('expires_at') or 0) > now

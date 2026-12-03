@@ -44,9 +44,65 @@ def test_catalogo_respeita_modificadores_da_sala():
     assert 'runa' not in ids
     assert 'feitico_cura' not in ids
     assert 'espada_madeira' not in ids
-    assert 'fenix' not in ids
-    assert 'talisma_ordem' not in ids
-    assert 'elfo' in ids
+    assert 'mago' in ids
+    assert 'zumbi' in ids
+
+
+def test_loja_so_vende_criaturas_basicas_com_os_precos_definidos():
+    esperado = {
+        'centauro': 25,
+        'orc': 20,
+        'mago': 60,
+        'ninfa': 50,
+        'zumbi': 10,
+    }
+    criaturas = {
+        card_id: config['price']
+        for card_id, config in FLASH_OFFER_CATALOG.items()
+        if CARDS[card_id].get('type') == 'creature'
+    }
+
+    assert criaturas == esperado
+    assert 'elfo' not in FLASH_OFFER_CATALOG
+    assert 'dragao' not in FLASH_OFFER_CATALOG
+    assert 'lobisomem_crepusculo' not in FLASH_OFFER_CATALOG
+
+
+def test_loja_nunca_oferece_cartas_especiais():
+    # Cartas únicas (contagem 1) são as "especiais" do jogo: vampiros
+    # nomeados, Fênix, Apofis, Leviatã, Medusa, talismãs e lâminas.
+    especiais = [
+        card_id for card_id, card in CARDS.items()
+        if int(card.get('count') or 0) <= 1
+    ]
+    assert 'vampiro_tayler' in especiais
+    assert 'vampiro_wers' in especiais
+
+    ids = eligible_flash_offer_ids()
+    for card_id in especiais:
+        assert card_id not in FLASH_OFFER_CATALOG
+        assert card_id not in ids
+        assert make_flash_offer(card_id) is None
+
+
+def test_refresh_descarta_ofertas_antigas_fora_do_catalogo():
+    # Ofertas geradas antes da mudança (vampiro nomeado, dragão, elfo) somem
+    # na primeira renovação, mesmo que ainda estejam dentro do prazo.
+    for card_id in ('vampiro_tayler', 'dragao', 'elfo'):
+        player = {'flash_offers': []}
+        offers = refresh_player_flash_offers(player, now=1000)
+        antiga = dict(offers[0])
+        antiga.update({
+            'card_id': card_id,
+            'id': card_id,
+            'offer_id': f'antiga-{card_id}',
+        })
+        player['flash_offers'] = [antiga] + offers[1:]
+
+        refreshed = refresh_player_flash_offers(player, now=1001)
+
+        assert card_id not in {offer['card_id'] for offer in refreshed}
+        assert len(refreshed) == FLASH_OFFER_SLOT_COUNT
 
 
 def test_oferta_tem_preco_raridade_e_validade():
@@ -120,7 +176,7 @@ def test_compra_funciona_fora_do_turno_e_nao_gasta_acao():
     g.current_turn = 1
     player = g.player_data['alice']
     player['gold'] = 100
-    offer = make_flash_offer('elfo')
+    offer = make_flash_offer('orc')
     player['flash_offers'] = [offer]
 
     result = g.buy_flash_offer('alice', offer['offer_id'])
@@ -128,7 +184,7 @@ def test_compra_funciona_fora_do_turno_e_nao_gasta_acao():
     assert result['success'] is True
     assert g.current_turn == 1
     assert g.turn_actions_used.get('alice', {}) == {}
-    assert player['gold'] == 100 - FLASH_OFFER_CATALOG['elfo']['price']
+    assert player['gold'] == 100 - FLASH_OFFER_CATALOG['orc']['price']
 
 
 def test_compra_sem_ouro_nao_altera_mao_nem_carteira():
