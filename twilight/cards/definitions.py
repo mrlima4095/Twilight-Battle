@@ -19,25 +19,9 @@ KIT_MEDICO_INVALID_TARGET_IDS = BEAST_CREATURE_IDS | frozenset({
 # Ouro inicial por jogador em cada partida.
 STARTING_GOLD = 100
 
-# Recompensa em ouro por abater (em combate) uma criatura caçável.
-# Cartas fora desta tabela não pagam recompensa.
-KILL_BOUNTIES = {
-    'dragao': 40,
-    'lobisomem_crepusculo': 25,
-    'super_centauro': 30,
-    'profeta': 50,
-    'vampiro': 60,
-    'ninfa_lorem': 60,
-    'vampiro_tayler': 80,
-    'apollo': 80,
-    'vampiro_wers': 90,
-    'rei_mago': 100,
-    'mago_negro': 100,
-    'medusa': 120,
-    'apofis': 250,
-    'fenix': 300,
-    'leviatan': 300,
-}
+# Recompensa em ouro: cada criatura caçável declara seu próprio campo
+# `bounty` na definição da carta (0/ausente = não paga recompensa).
+# O motor lê o campo da instância em campo, com fallback para esta definição.
 
 
 # Registro central das habilidades implementadas no motor.
@@ -145,6 +129,7 @@ CARDS = {
         "life": 512, 
         "attack": 75, 
         "count": 1, 
+        "bounty": 60,
         "description": "Criatura noturna rara (75⚔️ / 512❤️). Morre com a luz do dia sem proteção solar.", 
         "dies_daylight": True
     },
@@ -157,6 +142,7 @@ CARDS = {
         "life": 512, 
         "attack": 250, 
         "count": 1, 
+        "bounty": 90,
         "description": "Lenda (250⚔️ / 512❤️). Noturno (morre de dia sem proteção). Ao entrar em jogo: destrói centauros inimigos em campo e cura o dono com a vida deles.", 
         "dies_daylight": True
     },
@@ -167,6 +153,7 @@ CARDS = {
         "life": 512, 
         "attack": 100, 
         "count": 1, 
+        "bounty": 80,
         "description": "Lenda (100⚔️ / 512❤️). Noturno. Ao atacar: rouba vida do oponente para curar o dono. Usado no Ritual Amor com Ninfa Belly Lorem.", 
         "dies_daylight": True
     },
@@ -178,6 +165,7 @@ CARDS = {
         "life": 512, 
         "attack": 128, 
         "count": 1, 
+        "bounty": 60,
         "description": "Lenda (128⚔️ / 512❤️). Enquanto em campo, o dono é imune a rituais hostis. Usada no Ritual Amor com Vampiro Necrothic Tayler."
     },
     
@@ -189,6 +177,7 @@ CARDS = {
         "life": 1250, 
         "attack": 512, 
         "count": 1, 
+        "bounty": 100,
         "description": "Mestre (512⚔️ / 1250❤️). Conta como mago para feitiços; pode bloquear magos rivais e lançar feitiços sem a carta (regras especiais de lenda)."
     },
     "mago_negro": {
@@ -198,6 +187,7 @@ CARDS = {
         "life": 1250, 
         "attack": 510, 
         "count": 1, 
+        "bounty": 100,
         "description": "Mestre (510⚔️ / 1250❤️). Conta como mago. Não se subordina ao Rei Mago. Usado em rituais (Caos, 157) sem precisar da carta de ritual em alguns casos."
     },
     
@@ -208,6 +198,7 @@ CARDS = {
         "life": 1500, 
         "attack": 600, 
         "count": 1,
+        "bounty": 80,
         "ability": "apollo_guard",
         "apollo_guard_threshold": 1000,
         "description": "Guardião (600⚔️ / 1500❤️). Em DEFESA: se um golpe com menos de 1000 de poder o atingir, o JOGADOR cura o valor total do golpe e Apollo sofre só metade do dano."
@@ -221,6 +212,7 @@ CARDS = {
         "life": 1500,
         "attack": 250,
         "count": 12,
+        "bounty": 40,
         "ability": "dragon_burn",
         "ability_name": ABILITIES["dragon_burn"]["name"],
         "trigger": ABILITIES["dragon_burn"]["trigger"],
@@ -235,6 +227,7 @@ CARDS = {
         "life": 5000, 
         "attack": 1024, 
         "count": 1,
+        "bounty": 300,
         "beast_form": True,
         "description": "Titã (1024⚔️ / 5000❤️). Carta única colossal — só entra no baralho se lendas estiverem ativas. Bestas não equipam itens."
     },
@@ -245,6 +238,7 @@ CARDS = {
         "life": 5000, 
         "attack": 1250, 
         "count": 1,
+        "bounty": 250,
         "beast_form": True,
         "description": "Rei do Caos (1250⚔️ / 5000❤️). Pode anular armadilhas/magias rivais. Peça de Ritual 157 e Ritual do Caos. Forma bestial: não equipa itens."
     },
@@ -255,6 +249,7 @@ CARDS = {
         "life": 5000,
         "attack": 1500,
         "count": 1,
+        "bounty": 300,
         "ability": "phoenix_rebirth",
         "ability_name": ABILITIES["phoenix_rebirth"]["name"],
         "trigger": ABILITIES["phoenix_rebirth"]["trigger"],
@@ -270,6 +265,7 @@ CARDS = {
         "life": 1024,
         "attack": 512,
         "count": 1,
+        "bounty": 120,
         "ability": "medusa_petrify",
         "ability_name": ABILITIES["medusa_petrify"]["name"],
         "trigger": ABILITIES["medusa_petrify"]["trigger"],
@@ -285,6 +281,7 @@ CARDS = {
         "life": 256, 
         "attack": 50, 
         "count": 2, 
+        "bounty": 50,
         "description": "Suporte (50⚔️ / 256❤️). Habilidade Profetizar: amaldiçoa uma criatura visível para morrer em 2 rodadas (se o dono do Profeta cair, a maldição pode cair)."
     },
     
@@ -295,6 +292,7 @@ CARDS = {
         "life": 600, 
         "attack": 256, 
         "count": 5, 
+        "bounty": 30,
         "description": "Elite (256⚔️ / 600❤️). Ataques diretos; pode encantar e roubar centauros inimigos que estejam em campo para a sua mão."
     },
     
@@ -554,6 +552,7 @@ CARDS = {
         "life": 700,
         "attack": 40,
         "count": 18,
+        "bounty": 25,
         "werewolf": True,
         "beast_form": True,
         "day_life": 700,

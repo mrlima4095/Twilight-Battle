@@ -771,3 +771,13 @@ def test_ouro_visivel_e_transferencia_usa_player_action():
     handlers = (ROOT / 'twilight' / 'sockets' / 'handlers.py').read_text()
     assert "'gold': int(player_data.get('gold', 0) or 0)" in handlers
     assert "elif action == 'transfer_gold':" in handlers
+
+
+def test_ficha_da_carta_mostra_recompensa_de_caca():
+    html = (ROOT / 'templates' / 'game' / 'game.html').read_text()
+    assert "const bounty = Number(card.bounty) || 0;" in html
+    assert '🪙 Recompensa' in html
+    assert 'ao ser abatida em combate' in html
+
+    admin = (ROOT / 'templates' / 'security' / 'admin.html').read_text()
+    assert "c.bounty ? ' · 🪙' + c.bounty : ''" in admin

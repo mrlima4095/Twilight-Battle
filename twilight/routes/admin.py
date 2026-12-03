@@ -1168,6 +1168,7 @@ def api_admin_cards_list(admin_username):
             'attack': card_info.get('attack', ''),
             'life': card_info.get('life', ''),
             'protection': card_info.get('protection', ''),
+            'bounty': card_info.get('bounty', 0),
             'description': card_info.get('description', '')[:100]
         })
     

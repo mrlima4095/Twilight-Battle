@@ -69,6 +69,16 @@ def test_admin_estado_do_jogo_expoe_ouro(client):
     assert data['game']['player_data'][host]['gold'] == 321
 
 
+def test_admin_lista_cartas_expoe_recompensa(client):
+    _setup(client, 'gold_admin_cards', 'gold_host_cards', 'GOLDCARDS')
+
+    r = client.get('/api/admin/cards/list')
+    assert r.status_code == 200
+    cards = {c['id']: c for c in r.get_json()['cards']}
+    assert cards['dragao']['bounty'] == 40
+    assert cards['elfo']['bounty'] == 0
+
+
 def test_painel_admin_e_clique_no_ouro_estao_ligados():
     from pathlib import Path
 

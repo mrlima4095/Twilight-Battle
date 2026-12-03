@@ -1,9 +1,5 @@
 """Ouro de partida, recompensas de caça e itens consumíveis."""
-from twilight.cards.definitions import (
-    CARDS,
-    KILL_BOUNTIES,
-    STARTING_GOLD,
-)
+from twilight.cards.definitions import CARDS, STARTING_GOLD
 from twilight.game.engine import Game
 
 
@@ -86,7 +82,7 @@ def test_abater_dragao_paga_recompensa_em_ouro():
 
     assert result['success'] is True
     assert g.player_data['bob']['defense_bases'][0] is None
-    assert g.player_data['alice']['gold'] == initial_gold + KILL_BOUNTIES['dragao']
+    assert g.player_data['alice']['gold'] == initial_gold + CARDS['dragao']['bounty']
 
 
 def test_abater_fenix_paga_recompensa_e_deixa_ovo():
@@ -102,7 +98,7 @@ def test_abater_fenix_paga_recompensa_e_deixa_ovo():
     result = g.attack('alice', 'bob')
 
     assert result['success'] is True
-    assert g.player_data['alice']['gold'] == initial_gold + KILL_BOUNTIES['fenix']
+    assert g.player_data['alice']['gold'] == initial_gold + CARDS['fenix']['bounty']
     assert any(
         item.get('id') == 'ovo_fenix'
         for item in g.player_data['bob'].get('inventory') or []
@@ -123,6 +119,38 @@ def test_carta_sem_recompensa_nao_paga_ouro():
 
     assert result['success'] is True
     assert g.player_data['alice']['gold'] == initial_gold
+
+
+def test_campo_bounty_da_criatura_define_a_recompensa():
+    g = _game()
+    g.player_data['alice']['attack_bases'][0] = _card(
+        'atk', 'orc', attack=2000, life=512
+    )
+    g.player_data['bob']['defense_bases'][0] = _card(
+        'def', 'dragao', attack=250, life=1, original_life=1500, bounty=999
+    )
+    initial_gold = g.player_data['alice']['gold']
+
+    result = g.attack('alice', 'bob')
+
+    assert result['success'] is True
+    assert g.player_data['alice']['gold'] == initial_gold + 999
+
+
+def test_ninfa_lorem_paga_o_proprio_bounty_mesmo_com_id_ninfa():
+    g = _game()
+    lore = dict(CARDS['ninfa_lorem'])
+    lore.update(instance_id='lore1', life=1)
+    g.player_data['alice']['attack_bases'][0] = _card(
+        'atk', 'orc', attack=2000, life=512
+    )
+    g.player_data['bob']['defense_bases'][0] = lore
+    initial_gold = g.player_data['alice']['gold']
+
+    result = g.attack('alice', 'bob')
+
+    assert result['success'] is True
+    assert g.player_data['alice']['gold'] == initial_gold + CARDS['ninfa_lorem']['bounty']
 
 
 def test_kit_medico_e_item_consumivel_de_acao_propria():

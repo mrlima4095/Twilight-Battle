@@ -4525,6 +4525,14 @@ body::before {
             const lifeMax = card.original_life != null ? ` / ${esc(card.original_life)}` : '';
             const attack = card.attack != null ? esc(card.attack) : '—';
             const protection = card.protection != null ? esc(card.protection) : '—';
+            const bounty = Number(card.bounty) || 0;
+            const bountyHtml = bounty > 0
+                ? `<div style="padding:9px;border-radius:10px;background:rgba(0,0,0,.3);">
+                       <div style="font-size:.75rem;color:#b8b0cc;">🪙 Recompensa</div>
+                       <strong style="color:#ffd700;font-size:1.05em;">${esc(bounty)}</strong>
+                       <div style="font-size:.7rem;color:#8f88a8;">ao ser abatida em combate</div>
+                   </div>`
+                : '';
             const modalArt = getCardArtHtml(card, 'card-art-modal');
 
             const items = Array.isArray(card.equipped_items) ? card.equipped_items : [];
@@ -4660,6 +4668,7 @@ body::before {
                                 <div style="font-size:.75rem;color:#b8b0cc;">🛡️ Proteção</div>
                                 <strong style="color:#5ee7ff;font-size:1.05em;">${protection}</strong>
                             </div>
+                            ${bountyHtml}
                         </div>
                         ${abilityBadge}
                         <h4 style="color:#5ee7ff;margin:14px 0 6px;font-size:.9rem;">🎒 Itens equipados (${items.length})</h4>

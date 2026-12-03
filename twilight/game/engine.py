@@ -9,7 +9,6 @@ from twilight.cards.definitions import (
     BEAST_CREATURE_IDS,
     CARDS,
     CREATURE_ITEM_SLOTS,
-    KILL_BOUNTIES,
     KIT_MEDICO_INVALID_TARGET_IDS,
     STARTING_GOLD,
 )
@@ -1715,6 +1714,44 @@ class Game:
 
         return healed
 
+    def _card_bounty(self, card):
+        """Ouro pago ao abater a carta: lê o campo `bounty` da criatura."""
+        if not card:
+            return 0
+        value = card.get('bounty')
+        if value is None:
+            # Compatibilidade: instâncias antigas sem o campo usam a definição.
+            value = CARDS.get(card.get('id'), {}).get('bounty', 0)
+        if isinstance(value, bool):
+            return 0
+        try:
+            return max(0, int(value or 0))
+        except (TypeError, ValueError):
+            return 0
+
+    def _award_bounty(self, killer_username, target_username, card):
+        """Paga a recompensa da criatura ao jogador que a derrotou."""
+        bounty = self._card_bounty(card)
+        if bounty <= 0 or not killer_username or killer_username == target_username:
+            return None
+        killer = self.player_data.get(killer_username)
+        if not killer or killer.get('dead'):
+            return None
+
+        killer['gold'] = int(killer.get('gold', 0) or 0) + bounty
+        card_name = card.get('name', 'Carta')
+        broadcast_system_message(
+            self.game_id,
+            f"💰 {killer['name']} recebeu {bounty} de ouro por abater {card_name}!",
+            fog_message=f"💰 {killer['name']} recebeu {bounty} de ouro por uma caçada!",
+        )
+        return {
+            'gold': bounty,
+            'killer': killer_username,
+            'killer_name': killer['name'],
+            'card': card_name,
+        }
+
     def _destroy_card_on_attack(self, target_username, base_name, index, card,
                                 overflow=0, damage_log=None, cards_destroyed=None,
                                 killer_username=None):
@@ -1750,24 +1787,12 @@ class Game:
                 info['phoenix_egg'] = True
 
             # Recompensa de caça: quem abateu uma criatura valiosa recebe ouro.
-            bounty = KILL_BOUNTIES.get(card.get('id'))
-            killer = self.player_data.get(killer_username) if killer_username else None
-            if bounty and killer and killer_username != target_username and not killer.get('dead'):
-                killer['gold'] = int(killer.get('gold', 0) or 0) + int(bounty)
-                info['bounty'] = {
-                    'gold': int(bounty),
-                    'killer': killer_username,
-                    'card': card_name,
-                }
+            bounty_info = self._award_bounty(killer_username, target_username, card)
+            if bounty_info:
+                info['bounty'] = bounty_info
                 logs.append(
-                    f"💰 {killer['name']} recebeu {bounty} de ouro por abater {card_name}"
-                )
-                broadcast_system_message(
-                    self.game_id,
-                    f"💰 {killer['name']} recebeu {bounty} de ouro por abater {card_name}!",
-                    fog_message=(
-                        f"💰 {killer['name']} recebeu {bounty} de ouro por uma caçada!"
-                    ),
+                    f"💰 {bounty_info['killer_name']} recebeu "
+                    f"{bounty_info['gold']} de ouro por abater {card_name}"
                 )
 
         player[base_name][index] = None
@@ -1902,6 +1927,12 @@ class Game:
                         f"({old_player_life}→{target['life']}❤️), mas caiu com {card_damage} de dano "
                         f"(metade de {hit}){reflected_text}"
                     )
+                    bounty_info = self._award_bounty(killer_username, target_username, card)
+                    if bounty_info:
+                        damage_log.append(
+                            f"💰 {bounty_info['killer_name']} recebeu "
+                            f"{bounty_info['gold']} de ouro por abater {card['name']}"
+                        )
                 else:
                     card['life'] = new_card_life
                     cards_damaged.append(

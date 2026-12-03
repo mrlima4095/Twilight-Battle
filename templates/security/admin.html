@@ -891,7 +891,7 @@ input:focus, select:focus, textarea:focus {
                    ${cards.map(c => `
                     <div class="deck-edit-row">
                         <div class="card-name">#${c.position} · ${escapeHtml(c.name || '?')}</div>
-                        <div class="card-type">${escapeHtml(c.type || '?')} · ⚔️${c.attack ?? '-'} · ❤️${c.life ?? '-'} <span style="opacity:.7">· ${escapeHtml(c.id || '')} ${c.instance_id ? '· ' + escapeHtml(c.instance_id) : ''}</span></div>
+                        <div class="card-type">${escapeHtml(c.type || '?')} · ⚔️${c.attack ?? '-'} · ❤️${c.life ?? '-'}${c.bounty ? ` · 🪙${c.bounty}` : ''} <span style="opacity:.7">· ${escapeHtml(c.id || '')} ${c.instance_id ? '· ' + escapeHtml(c.instance_id) : ''}</span></div>
                         <select id="peek-replace-${c.position}">${deckCardOptions(c.id)}</select>
                         <div class="deck-edit-actions">
                             <button class="btn btn-success btn-sm" onclick="editDeck('replace', ${c.position})" type="button">🔄 Trocar</button>
@@ -946,7 +946,7 @@ input:focus, select:focus, textarea:focus {
         
         // Cartas
         async function loadCards() { const data = await fetchAPI('/api/admin/cards/list'); allCards = data.cards; renderCards(); }
-        function renderCards() { const search = document.getElementById('card-search').value.toLowerCase(); const typeFilter = document.getElementById('card-type-filter').value; const filtered = allCards.filter(c => c.name.toLowerCase().includes(search) && (!typeFilter || c.type === typeFilter)); document.getElementById('cards-grid').innerHTML = filtered.map(c => `<div class="card-item" onclick="selectCardForGive('${c.id}', '${c.name}')"><div class="card-name">${c.name}</div><div class="card-type">${c.type} · ⚔️${c.attack || '-'} · ❤️${c.life || '-'}</div><div class="card-type" style="font-size:0.65rem;opacity:.7">${c.id}</div></div>`).join('') || '<div class="empty-hint">Nenhuma carta encontrada</div>'; }
+        function renderCards() { const search = document.getElementById('card-search').value.toLowerCase(); const typeFilter = document.getElementById('card-type-filter').value; const filtered = allCards.filter(c => c.name.toLowerCase().includes(search) && (!typeFilter || c.type === typeFilter)); document.getElementById('cards-grid').innerHTML = filtered.map(c => `<div class="card-item" onclick="selectCardForGive('${c.id}', '${c.name}')"><div class="card-name">${c.name}</div><div class="card-type">${c.type} · ⚔️${c.attack || '-'} · ❤️${c.life || '-'}${c.bounty ? ' · 🪙' + c.bounty : ''}</div><div class="card-type" style="font-size:0.65rem;opacity:.7">${c.id}</div></div>`).join('') || '<div class="empty-hint">Nenhuma carta encontrada</div>'; }
         function filterCards() { renderCards(); }
         function selectCardForGive(cardId, cardName) { if (currentGivePlayer) { document.getElementById('give-card-select').value = cardId; document.getElementById('give-card-select').dispatchEvent(new Event('change')); closeModal('cards-modal'); } }
         
