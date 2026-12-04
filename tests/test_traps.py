@@ -98,3 +98,43 @@ def test_carta_disfarcada_nao_vaza_marcadores_de_armadilha():
             'original_trap_id', 'original_trap_name', 'disguise',
         ):
             assert key not in vista, (viewer, key)
+
+
+def test_game_state_do_admin_tambem_esconde_armadilha_disfarcada():
+    """Sincronizações disparadas pelo admin não podem revelar a armadilha."""
+    from twilight.routes.admin import _game_state_for_player
+
+    g = _game()
+    trap = _trap()
+    trap.update({
+        'type': 'creature',
+        'is_disguised': True,
+        'disguise': {
+            'instance_id': 'trap1',
+            'id': 'elfo',
+            'name': 'Elfo',
+            'type': 'creature',
+            'life': 300,
+            'attack': 50,
+            'is_disguised_trap': True,
+            'original_trap_id': 'armadilha_171',
+            'original_trap_name': 'Armadilha 171',
+        },
+    })
+    g.player_data['bob']['defense_bases'][0] = trap
+
+    # O oponente recebe a criatura disfarçada, sem marcadores de armadilha.
+    vista = _game_state_for_player(g, 'alice')['players']['bob']['defense_bases'][0]
+    assert vista['id'] == 'elfo'
+    assert vista['name'] == 'Elfo'
+    assert vista['type'] == 'creature'
+    for key in (
+        'is_disguised', 'is_disguised_trap', 'is_trap',
+        'original_trap_id', 'original_trap_name', 'disguise',
+    ):
+        assert key not in vista, key
+
+    # O dono continua vendo a armadilha real.
+    dono = _game_state_for_player(g, 'bob')['players']['bob']['defense_bases'][0]
+    assert dono['type'] == 'trap'
+    assert dono['is_trap'] is True

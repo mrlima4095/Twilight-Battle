@@ -335,6 +335,14 @@ def api_admin_force_end(admin_username, game_id):
 
     return jsonify({'success': True, 'message': f'Jogo {game_id} encerrado'})
 
+def _visible_bases(game, cards, viewer_username, owner_username):
+    """Bases como o visualizador pode vê-las (armadilhas disfarçadas)."""
+    return [
+        game.get_card_for_player(card, viewer_username, owner_username) if card else None
+        for card in (cards or [])
+    ]
+
+
 def _game_state_for_player(game, username):
     """Monta o estado individual reenviado pelo evento 'game_state'."""
     current_turn_username = None
@@ -362,8 +370,8 @@ def _game_state_for_player(game, username):
             'username': uname,
             'life': p['life'] if not p.get('dead', False) else 0,
             'gold': int(p.get('gold', 0) or 0),
-            'attack_bases': p['attack_bases'],
-            'defense_bases': p['defense_bases'],
+            'attack_bases': _visible_bases(game, p['attack_bases'], username, uname),
+            'defense_bases': _visible_bases(game, p['defense_bases'], username, uname),
             'talisman_count': len(p['talismans']),
             'runes': p.get('runes', 0),
             'dead': p.get('dead', False),
