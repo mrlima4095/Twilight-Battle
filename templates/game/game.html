@@ -526,6 +526,26 @@ body::before {
   font-size: 1rem; line-height: 1; cursor: pointer;
 }
 .flash-offers-toggle:hover { background: rgba(255,255,255,.14); }
+/* Minimizado: vira só uma bolsinha clicável para reabrir. */
+.flash-offers-mini {
+  display: none;
+  width: 46px; height: 46px; padding: 0;
+  align-items: center; justify-content: center;
+  border: 0; border-radius: 50%;
+  background: transparent; color: var(--text);
+  font-size: 1.45rem; line-height: 1; cursor: pointer;
+  transition: transform .12s ease, background .15s ease;
+}
+.flash-offers-mini:hover { background: rgba(255,255,255,.08); }
+.flash-offers-mini:active { transform: scale(.94); }
+.flash-offers.is-collapsed {
+  width: 48px; height: 48px; max-height: none;
+  border-radius: 50%;
+  background: linear-gradient(160deg, rgba(240,193,75,.22), rgba(14,11,28,.97));
+  box-shadow: 0 12px 30px rgba(0,0,0,.5), 0 0 0 1px rgba(240,193,75,.22) inset;
+}
+.flash-offers.is-collapsed .flash-offers-header { display: none; }
+.flash-offers.is-collapsed .flash-offers-mini { display: flex; }
 .flash-offers-body {
   display: flex; flex-direction: column; gap: 7px;
   padding: 8px; overflow-y: auto; overscroll-behavior: contain;
@@ -1393,6 +1413,7 @@ body::before {
     border-radius: 14px;
   }
   .flash-offers-header { padding: 8px 10px; }
+  .flash-offers.is-collapsed { left: 8px; right: auto; width: 48px; }
   .flash-offers-title { font-size: .8rem; }
   .flash-offers-body { gap: 6px; padding: 7px; }
   .flash-offers-list { gap: 6px; }
@@ -1643,6 +1664,9 @@ body::before {
       <button class="flash-offers-toggle" id="flash-offers-toggle" type="button"
               title="Recolher ofertas" aria-expanded="true">−</button>
     </div>
+    <button class="flash-offers-mini" id="flash-offers-mini" type="button"
+            title="Abrir ofertas relâmpago" aria-label="Abrir ofertas relâmpago"
+            aria-expanded="false">👜</button>
     <div class="flash-offers-body" id="flash-offers-body">
       <div class="flash-offers-list" id="flash-offers-list"></div>
       <p class="flash-offers-hint">Compra livre · não gasta o turno · expira em instantes</p>
@@ -3310,6 +3334,8 @@ body::before {
                 btn.title = collapsed ? 'Expandir ofertas' : 'Recolher ofertas';
                 btn.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
             }
+            const mini = document.getElementById('flash-offers-mini');
+            if (mini) mini.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
             if (persist) {
                 try {
                     localStorage.setItem(FLASH_OFFERS_COLLAPSED_KEY, collapsed ? '1' : '0');
@@ -3467,6 +3493,10 @@ body::before {
         (function initFlashOffers() {
             const toggle = document.getElementById('flash-offers-toggle');
             if (toggle) toggle.addEventListener('click', toggleFlashOffers);
+            const mini = document.getElementById('flash-offers-mini');
+            if (mini) {
+                mini.addEventListener('click', () => setFlashOffersCollapsed(false, true));
+            }
             let collapsed = false;
             try {
                 collapsed = localStorage.getItem(FLASH_OFFERS_COLLAPSED_KEY) === '1';

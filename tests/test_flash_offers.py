@@ -248,7 +248,11 @@ def test_painel_de_ofertas_e_timer_estao_no_cliente():
 
     assert 'id="flash-offers"' in html
     assert 'id="flash-offers-list"' in html
+    assert 'id="flash-offers-mini"' in html
     assert 'class="flash-offers' in html
+    # Minimizado, o painel vira uma bolsinha simples que reabre as ofertas.
+    assert '.flash-offers.is-collapsed .flash-offers-mini' in html
+    assert "mini.addEventListener('click'" in html
     assert 'function renderFlashOffers()' in html
     assert 'function updateFlashOfferTimers()' in html
     assert "action: 'buy_offer'" in html
