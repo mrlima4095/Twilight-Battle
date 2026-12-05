@@ -225,3 +225,29 @@ def test_validate_and_normalize_save_unit():
     ok, err = validate_and_normalize_save(long_name)
     assert err is None
     assert len(ok['character']['name']) <= 60
+
+
+# ---------------------------------------------------------------- página /story
+
+def test_story_page_mostra_manutencao(client):
+    # A página de manutenção é pública: visitantes também a veem.
+    r = client.get('/story')
+    assert r.status_code == 200
+
+    html = r.get_data(as_text=True)
+    assert 'Modo História em manutenção' in html
+    assert 'Em breve o Modo História voltará' in html
+    # A página antiga (com o jogo em si) não é mais servida em /story.
+    assert 'id="inventory-grid"' not in html
+
+
+def test_story_old_guarda_o_modo_historia_arquivado():
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parent.parent
+    old = (root / 'templates' / 'game' / 'story_old.html').read_text()
+
+    assert 'id="inventory-grid"' in old
+    assert '/static/js/story/quests.js' in old
+    assert '/static/js/story/systems.js' in old
+    assert len(old) > 100_000

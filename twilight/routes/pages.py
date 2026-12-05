@@ -64,8 +64,9 @@ def tutorial_page(username):
 
 
 @bp.route('/story')
-@login_required
-def story(username): return render_template('game/story.html')
+def story():
+    """Modo História temporariamente em manutenção (versão antiga em story_old)."""
+    return render_template('game/story.html')
 
 
 @bp.route('/story/rules')
